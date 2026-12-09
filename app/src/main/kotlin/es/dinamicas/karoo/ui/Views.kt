@@ -16,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.RiderPosition
+import es.dinamicas.karoo.data.DynamicsHub
 import es.dinamicas.karoo.data.LiveState
 import es.dinamicas.karoo.data.Snapshot
 import es.dinamicas.karoo.render.DynamicsPainter
@@ -118,10 +119,12 @@ class LiveFieldView(context: Context) : View(context) {
             AntLinkStatus.STOPPED -> "ANT: parado"
         }
         val n = state.now
-        val info = "$stLabel · ${n.powerW ?: "—"} W · ${n.cadenceRpm ?: "—"} rpm · din:${if (n.hasDynamics) "SI" else "NO"}"
-        diagPaint.textSize = context.dp(12f)
+        val info1 = "$stLabel · ${n.powerW ?: "—"} W · ${n.cadenceRpm ?: "—"} rpm · din:${if (n.hasDynamics) "SI" else "NO"}"
+        val info2 = DynamicsHub.pageCountsSummary()
+        diagPaint.textSize = context.dp(11.5f)
         diagPaint.color = t.quiet
-        canvas.drawText(info, context.dp(8f), context.dp(16f), diagPaint)
+        canvas.drawText(info1, context.dp(8f), context.dp(15f), diagPaint)
+        canvas.drawText(info2, context.dp(8f), context.dp(29f), diagPaint)
     }
 }
 

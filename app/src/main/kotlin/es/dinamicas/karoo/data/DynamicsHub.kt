@@ -23,6 +23,12 @@ object DynamicsHub {
     private var ppR: Timed<Angles>? = null
     private var pppR: Timed<Angles>? = null
 
+    private var cnt10 = 0
+    private var cntE0 = 0
+    private var cntE1 = 0
+    private var cntE2 = 0
+    private var cntOther = 0
+
     @Volatile var status: AntLinkStatus = AntLinkStatus.STOPPED
     @Volatile var batteryStatus: Int? = null
     @Volatile var manufacturerId: Int? = null
@@ -31,12 +37,23 @@ object DynamicsHub {
     fun reset() = synchronized(lock) {
         power = null; cadence = null; balance = null; position = null
         pcoL = null; pcoR = null; ppL = null; pppL = null; ppR = null; pppR = null
+        cnt10 = 0; cntE0 = 0; cntE1 = 0; cntE2 = 0; cntOther = 0
         lastDynamicsPageMs = 0L
     }
 
     /** Procesa una página ANT+ de 8 bytes. */
     fun onPayload(p: ByteArray, now: Long = System.currentTimeMillis()) {
-        when (AntPages.pageNumber(p)) {
+        val page = AntPages.pageNumber(p)
+        synchronized(lock) {
+            when (page) {
+                AntPages.POWER_ONLY -> cnt10++
+                AntPages.RIGHT_FORCE_ANGLE -> cntE0++
+                AntPages.LEFT_FORCE_ANGLE -> cntE1++
+                AntPages.PEDAL_POSITION -> cntE2++
+                else -> if (page >= 0) cntOther++
+            }
+        }
+        when (page) {
             AntPages.POWER_ONLY -> AntPages.parsePowerOnly(p)?.let { d ->
                 synchronized(lock) {
                     d.powerW?.let { power = Timed(it, now) }
@@ -70,6 +87,10 @@ object DynamicsHub {
             AntPages.MANUFACTURER -> AntPages.parseManufacturer(p)?.let { manufacturerId = it.manufacturerId }
             AntPages.BATTERY -> AntPages.parseBatteryStatus(p)?.let { batteryStatus = it }
         }
+    }
+
+    fun pageCountsSummary(): String = synchronized(lock) {
+        "p10:$cnt10 E0:$cntE0 E1:$cntE1 E2:$cntE2 otr:$cntOther"
     }
 
     /** Valores vigentes ahora mismo (los que superan su margen de antigüedad se descartan). */
