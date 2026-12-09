@@ -34,7 +34,7 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
 
       # Sin secretos de firma, se usa la clave de depuración. Se guarda en caché para que
       # las compilaciones sucesivas tengan la misma firma y el APK se pueda actualizar encima.
