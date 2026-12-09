@@ -270,10 +270,3 @@ class TimeSeriesView(context: Context) : View(context) {
 }
 
 fun Context.centered(text: String): TextView = bodyText(text, quiet = true).apply { gravity = Gravity.CENTER }
-```[cite: 24]
-
-### Qué mirar cuando lo compiles y pruebes
-1. Pega este `Views.kt`, haz *commit* y *push* para compilar y vuelve a instalar el APK en el Karoo.
-2. Abre la app, entra en **Probar en vivo** y pedalea unos segundos: en la esquina superior izquierda del recuadro verás qué estado marca exactamente (`ANT: buscando medidor`, `ANT: enganchado`, `ANT: sin canales libres`...) y si entran `W`, `rpm` o `din:SI`[cite: 11, 20, 24].
-
-¿Qué texto de diagnóstico te aparece arriba en **Probar en vivo** cuando pedaleas?
