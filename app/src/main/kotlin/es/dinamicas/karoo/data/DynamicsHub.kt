@@ -34,11 +34,25 @@ object DynamicsHub {
     @Volatile var manufacturerId: Int? = null
     @Volatile var lastDynamicsPageMs: Long = 0L
 
-    fun reset() = synchronized(lock) {
-        power = null; cadence = null; balance = null; position = null
-        pcoL = null; pcoR = null; ppL = null; pppL = null; ppR = null; pppR = null
-        cnt10 = 0; cntE0 = 0; cntE1 = 0; cntE2 = 0; cntOther = 0
-        lastDynamicsPageMs = 0L
+    fun reset() {
+        synchronized(lock) {
+            power = null
+            cadence = null
+            balance = null
+            position = null
+            pcoL = null
+            pcoR = null
+            ppL = null
+            pppL = null
+            ppR = null
+            pppR = null
+            cnt10 = 0
+            cntE0 = 0
+            cntE1 = 0
+            cntE2 = 0
+            cntOther = 0
+            lastDynamicsPageMs = 0L
+        }
     }
 
     /** Procesa una página ANT+ de 8 bytes. */
@@ -81,7 +95,12 @@ object DynamicsHub {
                     position = Timed(d.position, now)
                     d.leftPcoMm?.let { pcoL = Timed(it, now) }
                     d.rightPcoMm?.let { pcoR = Timed(it, now) }
-                    d.cadenceRpm?.let { if (cadence == null || now - cadence!!.atMs > STALE_MS) cadence = Timed(it, now) }
+                    d.cadenceRpm?.let {
+                        val currentCad = cadence
+                        if (currentCad == null || now - currentCad.atMs > STALE_MS) {
+                            cadence = Timed(it, now)
+                        }
+                    }
                 }
             }
             AntPages.MANUFACTURER -> AntPages.parseManufacturer(p)?.let { manufacturerId = it.manufacturerId }
@@ -89,35 +108,40 @@ object DynamicsHub {
         }
     }
 
-    fun pageCountsSummary(): String = synchronized(lock) {
-        "p10:$cnt10 E0:$cntE0 E1:$cntE1 E2:$cntE2 otr:$cntOther"
+    fun pageCountsSummary(): String {
+        synchronized(lock) {
+            return "p10:$cnt10 E0:$cntE0 E1:$cntE1 E2:$cntE2 otr:$cntOther"
+        }
+    }
+
+    private fun <T> freshValue(item: Timed<T>?, maxAgeMs: Long, now: Long): T? {
+        return item?.takeIf { now - it.atMs <= maxAgeMs }?.value
     }
 
     /** Valores vigentes ahora mismo (los que superan su margen de antigüedad se descartan). */
-    fun snapshot(now: Long = System.currentTimeMillis()): Snapshot = synchronized(lock) {
-        val curPower = power.freshWithAge(POWER_STALE_MS, now)
-        val curCadence = cadence.freshWithAge(POWER_STALE_MS, now)
-        val notPedaling = (curPower ?: 0) == 0 && (curCadence ?: 0) == 0
-        val dynMaxAge = if (notPedaling) COAST_DYNAMICS_STALE_MS else DYNAMICS_STALE_MS
-        val posMaxAge = if (notPedaling) COAST_DYNAMICS_STALE_MS else POSITION_STALE_MS
+    fun snapshot(now: Long = System.currentTimeMillis()): Snapshot {
+        synchronized(lock) {
+            val curPower = freshValue(power, POWER_STALE_MS, now)
+            val curCadence = freshValue(cadence, POWER_STALE_MS, now)
+            val notPedaling = (curPower ?: 0) == 0 && (curCadence ?: 0) == 0
+            val dynMaxAge = if (notPedaling) COAST_DYNAMICS_STALE_MS else DYNAMICS_STALE_MS
+            val posMaxAge = if (notPedaling) COAST_DYNAMICS_STALE_MS else POSITION_STALE_MS
 
-        Snapshot(
-            timeMs = now,
-            powerW = curPower,
-            cadenceRpm = curCadence,
-            balanceRightPct = balance.freshWithAge(dynMaxAge, now),
-            position = position.freshWithAge(posMaxAge, now),
-            pcoLeftMm = pcoL.freshWithAge(dynMaxAge, now),
-            pcoRightMm = pcoR.freshWithAge(dynMaxAge, now),
-            ppLeft = ppL.freshWithAge(dynMaxAge, now),
-            pppLeft = pppL.freshWithAge(dynMaxAge, now),
-            ppRight = ppR.freshWithAge(dynMaxAge, now),
-            pppRight = pppR.freshWithAge(dynMaxAge, now),
-        )
+            return Snapshot(
+                timeMs = now,
+                powerW = curPower,
+                cadenceRpm = curCadence,
+                balanceRightPct = freshValue(balance, dynMaxAge, now),
+                position = freshValue(position, posMaxAge, now),
+                pcoLeftMm = freshValue(pcoL, dynMaxAge, now),
+                pcoRightMm = freshValue(pcoR, dynMaxAge, now),
+                ppLeft = freshValue(ppL, dynMaxAge, now),
+                pppLeft = freshValue(pppL, dynMaxAge, now),
+                ppRight = freshValue(ppR, dynMaxAge, now),
+                pppRight = freshValue(pppR, dynMaxAge, now),
+            )
+        }
     }
-
-    private fun <T> Timed<T>?.freshWithAge(maxAge: Long, now: Long): T? =
-        this?.takeIf { now - it.atMs <= maxAge }?.value
 
     const val POWER_STALE_MS = 5_000L
     const val DYNAMICS_STALE_MS = 8_000L
@@ -125,6 +149,3 @@ object DynamicsHub {
     const val COAST_DYNAMICS_STALE_MS = 3_000L
     const val STALE_MS = DYNAMICS_STALE_MS
 }
-```[cite: 6]
-
-Cuando lo hayas pegado, avísame y te paso el tercero (**`ant/DynamicsAntChannel.kt`**).
