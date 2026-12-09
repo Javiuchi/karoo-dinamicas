@@ -132,7 +132,7 @@ class DynamicsAntChannel(
                 if (channel != null && last > 0 && System.currentTimeMillis() - last > SILENCE_TIMEOUT_MS) {
                     Timber.i("ANT: %d ms sin páginas, se recicla el canal", System.currentTimeMillis() - last)
                     lastPageMs = 0L
-                    recycle(SEARCH_REST_MS)
+                    recycle(TRACKED_SEARCH_REST_MS)
                 }
                 if (channel == null && !opening.get() && antService != null) open()
             }
@@ -265,7 +265,7 @@ class DynamicsAntChannel(
                     val code = runCatching { ChannelEventMessage(msg).eventCode }.getOrNull()
                     if (code == EventCode.RX_SEARCH_TIMEOUT) {
                         setStatus(AntLinkStatus.SEARCHING)
-                        val rest = if (everTracked) SEARCH_REST_MS
+                        val rest = if (everTracked) TRACKED_SEARCH_REST_MS
                         else (SEARCH_REST_MS shl searchRests.coerceAtMost(4)).coerceAtMost(MAX_SEARCH_REST_MS)
                         searchRests++
                         recycle(rest)
@@ -310,6 +310,7 @@ class DynamicsAntChannel(
         private const val REBIND_DELAY_MS = 3_000L
         private const val NO_CHANNEL_RETRY_MS = 15_000L
         private const val MAX_BACKOFF_MS = 5_000L
+        private const val TRACKED_SEARCH_REST_MS = 8_000L
         private const val SEARCH_REST_MS = 5_000L
         private const val MAX_SEARCH_REST_MS = 60_000L
         private const val WATCHDOG_PERIOD_MS = 10_000L

@@ -95,24 +95,36 @@ object DynamicsHub {
 
     /** Valores vigentes ahora mismo (los que superan su margen de antigüedad se descartan). */
     fun snapshot(now: Long = System.currentTimeMillis()): Snapshot = synchronized(lock) {
-        fun <T> Timed<T>?.fresh(maxAge: Long = DYNAMICS_STALE_MS): T? = this?.takeIf { now - it.atMs <= maxAge }?.value
+        val curPower = power.freshWithAge(POWER_STALE_MS, now)
+        val curCadence = cadence.freshWithAge(POWER_STALE_MS, now)
+        val notPedaling = (curPower ?: 0) == 0 && (curCadence ?: 0) == 0
+        val dynMaxAge = if (notPedaling) COAST_DYNAMICS_STALE_MS else DYNAMICS_STALE_MS
+        val posMaxAge = if (notPedaling) COAST_DYNAMICS_STALE_MS else POSITION_STALE_MS
+
         Snapshot(
             timeMs = now,
-            powerW = power.fresh(POWER_STALE_MS),
-            cadenceRpm = cadence.fresh(POWER_STALE_MS),
-            balanceRightPct = balance.fresh(DYNAMICS_STALE_MS),
-            position = position.fresh(POSITION_STALE_MS),
-            pcoLeftMm = pcoL.fresh(DYNAMICS_STALE_MS),
-            pcoRightMm = pcoR.fresh(DYNAMICS_STALE_MS),
-            ppLeft = ppL.fresh(DYNAMICS_STALE_MS),
-            pppLeft = pppL.fresh(DYNAMICS_STALE_MS),
-            ppRight = ppR.fresh(DYNAMICS_STALE_MS),
-            pppRight = pppR.fresh(DYNAMICS_STALE_MS),
+            powerW = curPower,
+            cadenceRpm = curCadence,
+            balanceRightPct = balance.freshWithAge(dynMaxAge, now),
+            position = position.freshWithAge(posMaxAge, now),
+            pcoLeftMm = pcoL.freshWithAge(dynMaxAge, now),
+            pcoRightMm = pcoR.freshWithAge(dynMaxAge, now),
+            ppLeft = ppL.freshWithAge(dynMaxAge, now),
+            pppLeft = pppL.freshWithAge(dynMaxAge, now),
+            ppRight = ppR.freshWithAge(dynMaxAge, now),
+            pppRight = pppR.freshWithAge(dynMaxAge, now),
         )
     }
+
+    private fun <T> Timed<T>?.freshWithAge(maxAge: Long, now: Long): T? =
+        this?.takeIf { now - it.atMs <= maxAge }?.value
 
     const val POWER_STALE_MS = 5_000L
     const val DYNAMICS_STALE_MS = 8_000L
     const val POSITION_STALE_MS = 10_000L
+    const val COAST_DYNAMICS_STALE_MS = 3_000L
     const val STALE_MS = DYNAMICS_STALE_MS
 }
+```[cite: 6]
+
+Cuando lo hayas pegado, avísame y te paso el tercero (**`ant/DynamicsAntChannel.kt`**).
