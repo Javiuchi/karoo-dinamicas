@@ -3,7 +3,6 @@ package es.dinamicas.karoo.extension
 import android.content.Context
 import android.content.res.Configuration
 import android.widget.RemoteViews
-import es.dinamicas.karoo.R
 import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.Angles
@@ -13,6 +12,7 @@ import es.dinamicas.karoo.data.SegmentSummary
 import es.dinamicas.karoo.data.Snapshot
 import es.dinamicas.karoo.render.DynamicsPainter
 import es.dinamicas.karoo.render.FieldKind
+import es.dinamicas.karoo.v2.R
 import io.hammerhead.karooext.extension.DataTypeImpl
 import io.hammerhead.karooext.internal.Emitter
 import io.hammerhead.karooext.internal.ViewEmitter

@@ -1,12 +1,12 @@
 package es.dinamicas.karoo.extension
 
-import es.dinamicas.karoo.BuildConfig
 import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.AntController
 import es.dinamicas.karoo.data.DynamicsHub
 import es.dinamicas.karoo.data.Prefs
 import es.dinamicas.karoo.data.RideRecorder
 import es.dinamicas.karoo.data.RideStore
+import es.dinamicas.karoo.v2.BuildConfig
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.extension.DataTypeImpl
 import io.hammerhead.karooext.extension.KarooExtension
