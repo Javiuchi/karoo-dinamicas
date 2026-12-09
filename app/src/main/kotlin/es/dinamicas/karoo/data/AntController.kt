@@ -95,10 +95,9 @@ object AntController {
             },
             onDeviceFound = { dn ->
                 Timber.i("ANT: medidor encontrado nº %d", dn)
-                val p = Prefs(appContext)
-                if (p.deviceNumber == 0) {
-                    p.deviceNumber = dn
-                    p.deviceAutoLearned = true
+                if (prefs.deviceNumber == 0) {
+                    prefs.deviceNumber = dn
+                    prefs.deviceAutoLearned = true
                 }
             },
         )

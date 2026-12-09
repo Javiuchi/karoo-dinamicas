@@ -117,17 +117,6 @@ class RideDetailActivity : Activity() {
                     "Veces de pie: ${a.standCount}" + (a.standingPct?.let { String.format(Locale.US, " · %.0f %% del tiempo", it) } ?: ""),
             ),
         )
-
-        // Eficacia del par y suavidad
-        if (a.teLeft != null || a.psLeft != null) {
-            root.addFull(sectionText("Eficacia del par y suavidad"))
-            root.addFull(
-                bodyText(
-                    "Eficacia del par: ${f0(a.teLeft, " %")} / ${f0(a.teRight, " %")}\n" +
-                        "Suavidad de pedaleo: ${f0(a.psLeft, " %")} / ${f0(a.psRight, " %")}",
-                ),
-            )
-        }
     }
 
     private fun showSeries(rows: List<LogRow>) {

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Dinámicas</string>
-    <string name="extension_name">Dinámicas de ciclismo</string>
+    <string name="app_name_v2">Dinámicas v2</string>
 
     <string name="dt_dinamicas">Dinámicas (completo)</string>
     <string name="dt_dinamicas_desc">Fase de potencia, PCO y posición de las dos piernas</string>

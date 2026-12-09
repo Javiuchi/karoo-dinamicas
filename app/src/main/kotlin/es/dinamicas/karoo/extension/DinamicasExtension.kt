@@ -70,14 +70,17 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
     override fun onDestroy() {
         consumers.forEach { runCatching { karooSystem.removeConsumer(it) } }
         consumers.clear()
-        rideScope.launch {
-            ticker?.cancel()
-            recorder?.persist(finished = false)
-        }
+        ticker?.cancel()
+        ticker = null
         runCatching { karooSystem.disconnect() }
-        if (holdsAnt) AntController.release(HOLDER_RIDE)
+        if (holdsAnt) {
+            holdsAnt = false
+            AntController.release(HOLDER_RIDE)
+        }
         AntController.rideSummaryProvider = null
-        rideScope.launch { }.invokeOnCompletion {
+        rideScope.launch {
+            runCatching { recorder?.persist(finished = false) }
+        }.invokeOnCompletion {
             rideScope.cancel()
             rideDispatcher.close()
         }
@@ -174,8 +177,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
             }
             return
         }
-        val writeTePs = prefs.writeNativeTePs
-        FitFields.record(snap, writeTePs)?.let { emitter.onNext(it) }
+        FitFields.record(snap)?.let { emitter.onNext(it) }
         // Evento nativo al cambiar de sentado a de pie y al revés (las transiciones cuentan con la posición final).
         snap.position?.let { pos ->
             val prevStanding = lastPosition?.isStanding
@@ -194,7 +196,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
         secondsSinceSession = 0
         val rec = recorder ?: return
         val emitter = fitEmitter ?: return
-        FitFields.session(rec.lastActivitySummary, prefs.writeNativeTePs)?.let { emitter.onNext(it) }
+        FitFields.session(rec.lastActivitySummary)?.let { emitter.onNext(it) }
     }
 
     // ------------------------------------------------------------------ FIT
@@ -209,7 +211,7 @@ class DinamicasExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME
     }
 
     companion object {
-        const val EXTENSION_ID = "dinamicas"
+        const val EXTENSION_ID = "dinamicas_v2"
         private const val HOLDER_RIDE = "ride"
 
         /** El resumen se reescribe cada minuto ("el último gana"), además de en cada pausa. */

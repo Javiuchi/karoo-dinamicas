@@ -111,7 +111,6 @@ class RideRecorder private constructor(
             val summary = store.load(id) ?: return null
             if (summary.finished) return null
             if (now - summary.endMs > MAX_RESUME_GAP_MS) {
-                // Actividad antigua que no se cerró (la extensión se paró antes del final): se da por terminada.
                 store.save(summary.copy(finished = true))
                 return null
             }

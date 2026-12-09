@@ -25,10 +25,6 @@ data class Snapshot(
     val pppLeft: Angles? = null,
     val ppRight: Angles? = null,
     val pppRight: Angles? = null,
-    val teLeft: Double? = null,
-    val teRight: Double? = null,
-    val psLeft: Double? = null,
-    val psRight: Double? = null,
 ) {
     /** Se considera pedaleo si hay potencia o cadencia positivas. */
     val pedaling: Boolean

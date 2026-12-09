@@ -27,8 +27,6 @@ enum class RiderPosition {
 
 data class PowerOnlyPage(val powerW: Int?, val cadenceRpm: Int?, val balanceRightPct: Int?)
 
-data class TePsPage(val teLeftPct: Double?, val teRightPct: Double?, val psLeftPct: Double?, val psRightPct: Double?)
-
 /** Ángulos en grados (0° = biela vertical arriba, en el sentido del pedaleo). */
 data class ForceAnglePage(
     val isLeft: Boolean,
@@ -49,7 +47,6 @@ data class ManufacturerPage(val manufacturerId: Int, val modelNumber: Int)
 
 object AntPages {
     const val POWER_ONLY = 0x10
-    const val TE_PS = 0x13
     const val RIGHT_FORCE_ANGLE = 0xE0
     const val LEFT_FORCE_ANGLE = 0xE1
     const val PEDAL_POSITION = 0xE2
@@ -77,19 +74,6 @@ object AntPages {
             // Bit 7 a 1 = el porcentaje (bits 0-6) es del pedal derecho. Si está a 0, el lado es indeterminado.
             balanceRightPct = if (balRaw == 0xFF || (balRaw and 0x80) == 0) null
             else (balRaw and 0x7F).takeIf { it <= 100 },
-        )
-    }
-
-    fun parseTePs(p: ByteArray): TePsPage? {
-        if (p.size < 8 || p.u(0) != TE_PS) return null
-        fun pct(i: Int) = p.u(i).let { if (it == 0xFF) null else it * 0.5 }
-        val psR = p.u(5)
-        return TePsPage(
-            teLeftPct = pct(2),
-            teRightPct = pct(3),
-            psLeftPct = pct(4),
-            // 0xFE = suavidad combinada (en el byte 4); no es un valor del lado derecho.
-            psRightPct = if (psR == 0xFF || psR == 0xFE) null else psR * 0.5,
         )
     }
 

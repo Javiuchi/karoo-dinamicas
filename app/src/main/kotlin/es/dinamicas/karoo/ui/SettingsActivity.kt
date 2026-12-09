@@ -4,7 +4,6 @@ import android.app.Activity
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -31,7 +30,7 @@ class SettingsActivity : Activity() {
         root.addFull(sectionText("Cómo vincular los pedales"))
         root.addFull(
             bodyText(
-                "1. En el Karoo, vincula los Assioma por Bluetooth (Sensores › Añadir › Bluetooth). Así el Karoo " +
+                "1. En el Karoo, vincula los pedales por Bluetooth (Sensores › Añadir › Bluetooth). Así el Karoo " +
                     "recibe potencia, cadencia y balance.\n" +
                     "2. Si los tenías vinculados por ANT+, elimina ese sensor: la radio ANT+ debe quedar libre para " +
                     "esta extensión, que lee por ANT+ las dinámicas.\n" +
@@ -52,26 +51,13 @@ class SettingsActivity : Activity() {
         )
         results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addFull(results)
-        root.addFull(bodyText("Pedalea un poco durante la búsqueda: los Assioma solo emiten despiertos.", quiet = true))
+        root.addFull(bodyText("Pedalea un poco durante la búsqueda: los pedales solo emiten despiertos.", quiet = true))
 
         root.addFull(sectionText("Fichero FIT"))
-        val tePs = CheckBox(this).apply {
-            text = "Escribir eficacia del par y suavidad en los campos estándar del FIT"
-            isChecked = prefs.writeNativeTePs
-            setOnCheckedChangeListener { _, checked -> prefs.writeNativeTePs = checked }
-        }
-        root.addFull(tePs)
         root.addFull(
             bodyText(
-                "Con los pedales por Bluetooth, el Karoo no recibe estos dos datos; la extensión los lee por ANT+ " +
-                    "y los graba. Desmárcalo solo si el Karoo ya los graba por su cuenta.",
-                quiet = true,
-            ),
-        )
-        root.addFull(
-            bodyText(
-                "La fase de potencia se graba como campos de desarrollador. Para verla como gráfica nativa en " +
-                    "Garmin Connect, pasa el FIT por el conversor (tools/conversor-fit.html del proyecto) antes de subirlo.",
+                "Esta versión v2 se centra en fase de potencia, PCO y posición (sin eficacia del par ni suavidad) " +
+                    "y escribe PCO y posición en campos FIT junto con los campos de desarrollador de fase de potencia.",
                 quiet = true,
             ),
         )

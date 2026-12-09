@@ -61,7 +61,7 @@ class RideStore(context: Context) {
 
     companion object {
         const val HEADER = "t_ms,elapsed_s,lap,power,cadence,balance_r,position,pco_l,pco_r," +
-            "pp_l_start,pp_l_end,ppp_l_start,ppp_l_end,pp_r_start,pp_r_end,ppp_r_start,ppp_r_end,te_l,te_r,ps_l,ps_r"
+            "pp_l_start,pp_l_end,ppp_l_start,ppp_l_end,pp_r_start,pp_r_end,ppp_r_start,ppp_r_end"
 
         private fun d(v: Double?) = v?.let { String.format(Locale.US, "%.1f", it) } ?: ""
         private fun i(v: Int?) = v?.toString() ?: ""
@@ -69,18 +69,29 @@ class RideStore(context: Context) {
         fun formatRow(row: LogRow): String {
             val s = row.snap
             return listOf(
-                s.timeMs.toString(), row.elapsedS.toString(), row.lap.toString(),
-                i(s.powerW), i(s.cadenceRpm), i(s.balanceRightPct), s.position?.name ?: "",
-                i(s.pcoLeftMm), i(s.pcoRightMm),
-                d(s.ppLeft?.start), d(s.ppLeft?.end), d(s.pppLeft?.start), d(s.pppLeft?.end),
-                d(s.ppRight?.start), d(s.ppRight?.end), d(s.pppRight?.start), d(s.pppRight?.end),
-                d(s.teLeft), d(s.teRight), d(s.psLeft), d(s.psRight),
+                s.timeMs.toString(),
+                row.elapsedS.toString(),
+                row.lap.toString(),
+                i(s.powerW),
+                i(s.cadenceRpm),
+                i(s.balanceRightPct),
+                s.position?.name ?: "",
+                i(s.pcoLeftMm),
+                i(s.pcoRightMm),
+                d(s.ppLeft?.start),
+                d(s.ppLeft?.end),
+                d(s.pppLeft?.start),
+                d(s.pppLeft?.end),
+                d(s.ppRight?.start),
+                d(s.ppRight?.end),
+                d(s.pppRight?.start),
+                d(s.pppRight?.end),
             ).joinToString(",")
         }
 
         fun parseRow(line: String): LogRow? {
             val c = line.split(",")
-            if (c.size < 21) return null
+            if (c.size < 17) return null
             fun di(k: Int) = c[k].takeIf { it.isNotEmpty() }?.toDoubleOrNull()
             fun ii(k: Int) = c[k].takeIf { it.isNotEmpty() }?.toIntOrNull()
             fun ang(a: Int, b: Int): Angles? {
@@ -97,17 +108,15 @@ class RideStore(context: Context) {
                     powerW = ii(3),
                     cadenceRpm = ii(4),
                     balanceRightPct = ii(5),
-                    position = c[6].takeIf { it.isNotEmpty() }?.let { n -> runCatching { RiderPosition.valueOf(n) }.getOrNull() },
+                    position = c[6].takeIf { it.isNotEmpty() }?.let { n ->
+                        runCatching { RiderPosition.valueOf(n) }.getOrNull()
+                    },
                     pcoLeftMm = ii(7),
                     pcoRightMm = ii(8),
                     ppLeft = ang(9, 10),
                     pppLeft = ang(11, 12),
                     ppRight = ang(13, 14),
                     pppRight = ang(15, 16),
-                    teLeft = di(17),
-                    teRight = di(18),
-                    psLeft = di(19),
-                    psRight = di(20),
                 ),
             )
         }
@@ -141,10 +150,6 @@ class RideStore(context: Context) {
             putN("pcoRight", s.pcoRight)
             putN("pcoLeftSd", s.pcoLeftSd)
             putN("pcoRightSd", s.pcoRightSd)
-            putN("teLeft", s.teLeft)
-            putN("teRight", s.teRight)
-            putN("psLeft", s.psLeft)
-            putN("psRight", s.psRight)
             putN("avgPower", s.avgPower)
             putN("avgPowerSeated", s.avgPowerSeated)
             putN("avgPowerStanding", s.avgPowerStanding)
@@ -170,10 +175,6 @@ class RideStore(context: Context) {
             pcoRight = o.dbl("pcoRight"),
             pcoLeftSd = o.dbl("pcoLeftSd"),
             pcoRightSd = o.dbl("pcoRightSd"),
-            teLeft = o.dbl("teLeft"),
-            teRight = o.dbl("teRight"),
-            psLeft = o.dbl("psLeft"),
-            psRight = o.dbl("psRight"),
             avgPower = o.dbl("avgPower"),
             avgPowerSeated = o.dbl("avgPowerSeated"),
             avgPowerStanding = o.dbl("avgPowerStanding"),

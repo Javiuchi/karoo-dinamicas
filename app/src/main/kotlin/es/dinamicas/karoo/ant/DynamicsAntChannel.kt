@@ -129,13 +129,11 @@ class DynamicsAntChannel(
                 delay(WATCHDOG_PERIOD_MS)
                 if (stopped) break
                 val last = lastPageMs
-                // Medidor que deja de emitir con el canal todavía "abierto": se recicla el canal.
                 if (channel != null && last > 0 && System.currentTimeMillis() - last > SILENCE_TIMEOUT_MS) {
                     Timber.i("ANT: %d ms sin páginas, se recicla el canal", System.currentTimeMillis() - last)
                     lastPageMs = 0L
                     recycle(SEARCH_REST_MS)
                 }
-                // Red de seguridad: sin canal y sin apertura en curso.
                 if (channel == null && !opening.get() && antService != null) open()
             }
         }
@@ -266,7 +264,6 @@ class DynamicsAntChannel(
                 MessageFromAntType.CHANNEL_EVENT -> {
                     val code = runCatching { ChannelEventMessage(msg).eventCode }.getOrNull()
                     if (code == EventCode.RX_SEARCH_TIMEOUT) {
-                        // Ventana de búsqueda agotada: el medidor duerme o no está. Se reintenta con descanso.
                         setStatus(AntLinkStatus.SEARCHING)
                         val rest = if (everTracked) SEARCH_REST_MS
                         else (SEARCH_REST_MS shl searchRests.coerceAtMost(4)).coerceAtMost(MAX_SEARCH_REST_MS)

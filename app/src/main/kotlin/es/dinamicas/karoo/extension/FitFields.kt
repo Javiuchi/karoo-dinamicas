@@ -16,15 +16,11 @@ import kotlin.math.roundToInt
  *
  * Nativos (números del perfil FIT de Garmin): los entienden Garmin Connect, Intervals.icu, Runalyze, etc.
  *  - record 67/68  left_pco / right_pco (mm)
- *  - record 43-46  eficacia del par y suavidad (opcional: con los pedales por Bluetooth el Karoo no las graba)
  *  - event 44      rider_position_change (marcador, dato = rider_position_type)
  *  - session 112-115 tiempo de pie, veces de pie, PCO medio
- *  - session 101-104 eficacia del par y suavidad medias (opcional)
  *
- * La fase de potencia (record 69-72, session 116-119) es una LISTA de ángulos en el perfil FIT y karoo-ext
- * solo escribe valores escalares, así que va en developer fields (un campo por ángulo). El conversor de
- * tools/conversor-fit.html los pasa a los campos nativos antes de subir el fichero a Garmin Connect.
- * Los números de developer field son API pública una vez publicada la app: no renumerar.
+ * La fase de potencia y la posición actual van en developer fields escalares.
+ * Los números de developer field son API pública: no renumerar.
  */
 object FitFields {
     // Tipos base FIT
@@ -34,16 +30,8 @@ object FitFields {
     private const val FLOAT32: Short = 136
 
     // Campos nativos
-    const val REC_LEFT_TE = 43
-    const val REC_RIGHT_TE = 44
-    const val REC_LEFT_PS = 45
-    const val REC_RIGHT_PS = 46
     const val REC_LEFT_PCO = 67
     const val REC_RIGHT_PCO = 68
-    const val SES_AVG_LEFT_TE = 101
-    const val SES_AVG_RIGHT_TE = 102
-    const val SES_AVG_LEFT_PS = 103
-    const val SES_AVG_RIGHT_PS = 104
     const val SES_TIME_STANDING = 112
     const val SES_STAND_COUNT = 113
     const val SES_AVG_LEFT_PCO = 114
@@ -88,16 +76,10 @@ object FitFields {
     }
 
     /** Valores del mensaje record de este segundo, o null si no hay nada que escribir. */
-    fun record(s: Snapshot, writeTePs: Boolean): WriteToRecordMesg? {
+    fun record(s: Snapshot): WriteToRecordMesg? {
         val v = mutableListOf<FieldValue>()
         s.pcoLeftMm?.let { v.add(FieldValue(REC_LEFT_PCO, it.toDouble())) }
         s.pcoRightMm?.let { v.add(FieldValue(REC_RIGHT_PCO, it.toDouble())) }
-        if (writeTePs) {
-            s.teLeft?.let { v.add(FieldValue(REC_LEFT_TE, it)) }
-            s.teRight?.let { v.add(FieldValue(REC_RIGHT_TE, it)) }
-            s.psLeft?.let { v.add(FieldValue(REC_LEFT_PS, it)) }
-            s.psRight?.let { v.add(FieldValue(REC_RIGHT_PS, it)) }
-        }
         v.addAngles(s.ppLeft, L_PP_START, L_PP_END)
         v.addAngles(s.pppLeft, L_PPP_START, L_PPP_END)
         v.addAngles(s.ppRight, R_PP_START, R_PP_END)
@@ -114,8 +96,8 @@ object FitFields {
     )
 
     /** Valores del resumen de la actividad (último escrito = el que queda). */
-    fun session(sum: SegmentSummary, writeTePs: Boolean): WriteToSessionMesg? {
-        if (!sum.hasDynamics && sum.teLeft == null) return null
+    fun session(sum: SegmentSummary): WriteToSessionMesg? {
+        if (!sum.hasDynamics) return null
         val v = mutableListOf<FieldValue>()
         if (sum.seatedS + sum.standingS > 0) {
             v.add(FieldValue(SES_TIME_STANDING, sum.standingS.toDouble()))
@@ -124,12 +106,6 @@ object FitFields {
         }
         sum.pcoLeft?.let { v.add(FieldValue(SES_AVG_LEFT_PCO, it.roundToInt().toDouble())) }
         sum.pcoRight?.let { v.add(FieldValue(SES_AVG_RIGHT_PCO, it.roundToInt().toDouble())) }
-        if (writeTePs) {
-            sum.teLeft?.let { v.add(FieldValue(SES_AVG_LEFT_TE, it)) }
-            sum.teRight?.let { v.add(FieldValue(SES_AVG_RIGHT_TE, it)) }
-            sum.psLeft?.let { v.add(FieldValue(SES_AVG_LEFT_PS, it)) }
-            sum.psRight?.let { v.add(FieldValue(SES_AVG_RIGHT_PS, it)) }
-        }
         v.addAngles(sum.ppLeft, S_L_PP_START, S_L_PP_END)
         v.addAngles(sum.pppLeft, S_L_PPP_START, S_L_PPP_END)
         v.addAngles(sum.ppRight, S_R_PP_START, S_R_PP_END)

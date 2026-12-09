@@ -119,7 +119,8 @@ class MainActivity : Activity() {
                     true
                 }
             }
-            val title = fmt.format(Date(r.startMs)) + if (r.finished) "" else "  (en curso)"
+            val title = fmt.format(Date(r.startMs)).replaceFirstChar { it.uppercase() } +
+                if (r.finished) "" else "  (en curso)"
             row.addFull(bodyText(title).apply { textSize = 17f })
             row.addFull(bodyText(rideLine(r), quiet = true))
             list.addFull(row)

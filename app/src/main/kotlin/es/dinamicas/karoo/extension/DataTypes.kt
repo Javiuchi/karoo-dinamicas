@@ -130,9 +130,5 @@ fun dinamicasTypes(context: Context, extension: String): List<DataTypeImpl> {
         num("pco-der") { it.avg3?.pcoRightMm?.toDouble() },
         num("pct-de-pie") { it.ride?.standingPct },
         num("veces-de-pie") { it.ride?.standCount?.toDouble() },
-        num("ep-izq") { it.avg3?.teLeft },
-        num("ep-der") { it.avg3?.teRight },
-        num("sp-izq") { it.avg3?.psLeft },
-        num("sp-der") { it.avg3?.psRight },
     )
 }

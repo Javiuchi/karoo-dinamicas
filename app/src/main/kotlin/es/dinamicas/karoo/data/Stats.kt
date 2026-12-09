@@ -28,7 +28,9 @@ class AngleMean {
     }
 
     fun clear() {
-        s = 0.0; c = 0.0; count = 0
+        s = 0.0
+        c = 0.0
+        count = 0
     }
 }
 
@@ -110,10 +112,6 @@ data class SegmentSummary(
     val pcoRight: Double? = null,
     val pcoLeftSd: Double? = null,
     val pcoRightSd: Double? = null,
-    val teLeft: Double? = null,
-    val teRight: Double? = null,
-    val psLeft: Double? = null,
-    val psRight: Double? = null,
     val avgPower: Double? = null,
     val avgPowerSeated: Double? = null,
     val avgPowerStanding: Double? = null,
@@ -152,10 +150,6 @@ class SegmentStats {
     private val pcoR = Mean()
     private val histL = PcoHistogram()
     private val histR = PcoHistogram()
-    private val teL = Mean()
-    private val teR = Mean()
-    private val psL = Mean()
-    private val psR = Mean()
     private val power = Mean()
     private val powerSeated = Mean()
     private val powerStanding = Mean()
@@ -178,10 +172,6 @@ class SegmentStats {
         pcoR.add(s.pcoRightMm)
         histL.add(s.pcoLeftMm)
         histR.add(s.pcoRightMm)
-        teL.add(s.teLeft)
-        teR.add(s.teRight)
-        psL.add(s.psLeft)
-        psR.add(s.psRight)
         val pos = s.position ?: return
         val standing = pos.isStanding
         if (standing) {
@@ -213,10 +203,6 @@ class SegmentStats {
         pcoRight = pcoR.mean(),
         pcoLeftSd = histL.stdDev(),
         pcoRightSd = histR.stdDev(),
-        teLeft = teL.mean(),
-        teRight = teR.mean(),
-        psLeft = psL.mean(),
-        psRight = psR.mean(),
         avgPower = power.mean(),
         avgPowerSeated = powerSeated.mean(),
         avgPowerStanding = powerStanding.mean(),
@@ -231,7 +217,7 @@ class SegmentStats {
 
 /** Ventana deslizante de los últimos N segundos para las medias de 3 s y 10 s de los campos en vivo. */
 class RollingWindow(private val seconds: Int) {
-    private val items = ArrayDeque<Snapshot>()
+    private val items = ArrayDeque<Snapshot>(seconds + 1)
 
     fun add(s: Snapshot) {
         items.addLast(s)
@@ -242,28 +228,30 @@ class RollingWindow(private val seconds: Int) {
 
     /** Media de los segundos con pedaleo dentro de la ventana; null si no hay datos. */
     fun average(): Snapshot? {
-        val pedaling = items.filter { it.pedaling }
-        if (pedaling.isEmpty()) return null
         val ppL = AnglesMean()
         val pppL = AnglesMean()
         val ppR = AnglesMean()
         val pppR = AnglesMean()
         val pcoL = Mean()
         val pcoR = Mean()
-        val teL = Mean()
-        val teR = Mean()
-        val psL = Mean()
-        val psR = Mean()
         val pw = Mean()
         val cad = Mean()
         val bal = Mean()
-        for (s in pedaling) {
-            ppL.add(s.ppLeft); pppL.add(s.pppLeft); ppR.add(s.ppRight); pppR.add(s.pppRight)
-            pcoL.add(s.pcoLeftMm); pcoR.add(s.pcoRightMm)
-            teL.add(s.teLeft); teR.add(s.teRight); psL.add(s.psLeft); psR.add(s.psRight)
-            pw.add(s.powerW); cad.add(s.cadenceRpm); bal.add(s.balanceRightPct)
+        var lastPedaling: Snapshot? = null
+        for (s in items) {
+            if (!s.pedaling) continue
+            lastPedaling = s
+            ppL.add(s.ppLeft)
+            pppL.add(s.pppLeft)
+            ppR.add(s.ppRight)
+            pppR.add(s.pppRight)
+            pcoL.add(s.pcoLeftMm)
+            pcoR.add(s.pcoRightMm)
+            pw.add(s.powerW)
+            cad.add(s.cadenceRpm)
+            bal.add(s.balanceRightPct)
         }
-        val last = pedaling.last()
+        val last = lastPedaling ?: return null
         return Snapshot(
             timeMs = last.timeMs,
             powerW = pw.mean()?.roundToInt(),
@@ -276,10 +264,6 @@ class RollingWindow(private val seconds: Int) {
             pppLeft = pppL.mean(),
             ppRight = ppR.mean(),
             pppRight = pppR.mean(),
-            teLeft = teL.mean(),
-            teRight = teR.mean(),
-            psLeft = psL.mean(),
-            psRight = psR.mean(),
         )
     }
 }

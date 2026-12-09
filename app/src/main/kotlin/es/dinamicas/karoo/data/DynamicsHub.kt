@@ -22,10 +22,6 @@ object DynamicsHub {
     private var pppL: Timed<Angles>? = null
     private var ppR: Timed<Angles>? = null
     private var pppR: Timed<Angles>? = null
-    private var teL: Timed<Double>? = null
-    private var teR: Timed<Double>? = null
-    private var psL: Timed<Double>? = null
-    private var psR: Timed<Double>? = null
 
     @Volatile var status: AntLinkStatus = AntLinkStatus.STOPPED
     @Volatile var batteryStatus: Int? = null
@@ -35,7 +31,6 @@ object DynamicsHub {
     fun reset() = synchronized(lock) {
         power = null; cadence = null; balance = null; position = null
         pcoL = null; pcoR = null; ppL = null; pppL = null; ppR = null; pppR = null
-        teL = null; teR = null; psL = null; psR = null
         lastDynamicsPageMs = 0L
     }
 
@@ -47,14 +42,6 @@ object DynamicsHub {
                     d.powerW?.let { power = Timed(it, now) }
                     d.cadenceRpm?.let { cadence = Timed(it, now) }
                     d.balanceRightPct?.let { balance = Timed(it, now) }
-                }
-            }
-            AntPages.TE_PS -> AntPages.parseTePs(p)?.let { d ->
-                synchronized(lock) {
-                    d.teLeftPct?.let { teL = Timed(it, now) }
-                    d.teRightPct?.let { teR = Timed(it, now) }
-                    d.psLeftPct?.let { psL = Timed(it, now) }
-                    d.psRightPct?.let { psR = Timed(it, now) }
                 }
             }
             AntPages.LEFT_FORCE_ANGLE, AntPages.RIGHT_FORCE_ANGLE -> AntPages.parseForceAngle(p)?.let { d ->
@@ -85,29 +72,26 @@ object DynamicsHub {
         }
     }
 
-    /** Valores vigentes ahora mismo (los que tienen más de [STALE_MS] se descartan). */
+    /** Valores vigentes ahora mismo (los que superan su margen de antigüedad se descartan). */
     fun snapshot(now: Long = System.currentTimeMillis()): Snapshot = synchronized(lock) {
-        fun <T> Timed<T>?.fresh(maxAge: Long = STALE_MS): T? = this?.takeIf { now - it.atMs <= maxAge }?.value
+        fun <T> Timed<T>?.fresh(maxAge: Long = DYNAMICS_STALE_MS): T? = this?.takeIf { now - it.atMs <= maxAge }?.value
         Snapshot(
             timeMs = now,
-            powerW = power.fresh(),
-            cadenceRpm = cadence.fresh(),
-            balanceRightPct = balance.fresh(),
+            powerW = power.fresh(POWER_STALE_MS),
+            cadenceRpm = cadence.fresh(POWER_STALE_MS),
+            balanceRightPct = balance.fresh(DYNAMICS_STALE_MS),
             position = position.fresh(POSITION_STALE_MS),
-            pcoLeftMm = pcoL.fresh(),
-            pcoRightMm = pcoR.fresh(),
-            ppLeft = ppL.fresh(),
-            pppLeft = pppL.fresh(),
-            ppRight = ppR.fresh(),
-            pppRight = pppR.fresh(),
-            teLeft = teL.fresh(),
-            teRight = teR.fresh(),
-            psLeft = psL.fresh(),
-            psRight = psR.fresh(),
+            pcoLeftMm = pcoL.fresh(DYNAMICS_STALE_MS),
+            pcoRightMm = pcoR.fresh(DYNAMICS_STALE_MS),
+            ppLeft = ppL.fresh(DYNAMICS_STALE_MS),
+            pppLeft = pppL.fresh(DYNAMICS_STALE_MS),
+            ppRight = ppR.fresh(DYNAMICS_STALE_MS),
+            pppRight = pppR.fresh(DYNAMICS_STALE_MS),
         )
     }
 
-    /** Las páginas de Dinámicas solo llegan mientras se pedalea; 3 s sin ellas = dato caducado. */
-    const val STALE_MS = 3_000L
-    const val POSITION_STALE_MS = 5_000L
+    const val POWER_STALE_MS = 5_000L
+    const val DYNAMICS_STALE_MS = 8_000L
+    const val POSITION_STALE_MS = 10_000L
+    const val STALE_MS = DYNAMICS_STALE_MS
 }
