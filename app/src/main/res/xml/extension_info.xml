@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ExtensionInfo
+    id="dinamicas"
+    displayName="@string/extension_name"
+    icon="@drawable/ic_dinamicas"
+    scansDevices="false"
+    fitFile="true">
+
+    <!-- Campos gráficos (estilo pantalla de Dinámicas de un Edge) -->
+    <DataType typeId="dinamicas" displayName="@string/dt_dinamicas" description="@string/dt_dinamicas_desc" graphical="true" icon="@drawable/ic_dinamicas" />
+    <DataType typeId="fase-potencia" displayName="@string/dt_fase" description="@string/dt_fase_desc" graphical="true" icon="@drawable/ic_fase" />
+    <DataType typeId="pco" displayName="@string/dt_pco" description="@string/dt_pco_desc" graphical="true" icon="@drawable/ic_pco" />
+    <DataType typeId="posicion" displayName="@string/dt_posicion" description="@string/dt_posicion_desc" graphical="true" icon="@drawable/ic_posicion" />
+
+    <!-- Campos numéricos -->
+    <DataType typeId="fp-izq" displayName="@string/dt_fp_izq" description="@string/dt_fp_izq_desc" graphical="false" previewValue="185" icon="@drawable/ic_fase" />
+    <DataType typeId="fp-der" displayName="@string/dt_fp_der" description="@string/dt_fp_der_desc" graphical="false" previewValue="190" icon="@drawable/ic_fase" />
+    <DataType typeId="fpp-izq" displayName="@string/dt_fpp_izq" description="@string/dt_fpp_izq_desc" graphical="false" previewValue="75" icon="@drawable/ic_fase" />
+    <DataType typeId="fpp-der" displayName="@string/dt_fpp_der" description="@string/dt_fpp_der_desc" graphical="false" previewValue="80" icon="@drawable/ic_fase" />
+    <DataType typeId="pco-izq" displayName="@string/dt_pco_izq" description="@string/dt_pco_izq_desc" graphical="false" previewValue="3" icon="@drawable/ic_pco" />
+    <DataType typeId="pco-der" displayName="@string/dt_pco_der" description="@string/dt_pco_der_desc" graphical="false" previewValue="-2" icon="@drawable/ic_pco" />
+    <DataType typeId="pct-de-pie" displayName="@string/dt_pct_pie" description="@string/dt_pct_pie_desc" graphical="false" previewValue="12" icon="@drawable/ic_posicion" />
+    <DataType typeId="veces-de-pie" displayName="@string/dt_veces_pie" description="@string/dt_veces_pie_desc" graphical="false" previewValue="9" icon="@drawable/ic_posicion" />
+    <DataType typeId="ep-izq" displayName="@string/dt_ep_izq" description="@string/dt_ep_izq_desc" graphical="false" previewValue="78" icon="@drawable/ic_fase" />
+    <DataType typeId="ep-der" displayName="@string/dt_ep_der" description="@string/dt_ep_der_desc" graphical="false" previewValue="80" icon="@drawable/ic_fase" />
+    <DataType typeId="sp-izq" displayName="@string/dt_sp_izq" description="@string/dt_sp_izq_desc" graphical="false" previewValue="22" icon="@drawable/ic_fase" />
+    <DataType typeId="sp-der" displayName="@string/dt_sp_der" description="@string/dt_sp_der_desc" graphical="false" previewValue="23" icon="@drawable/ic_fase" />
+</ExtensionInfo>

@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conversor FIT · Dinámicas de ciclismo</title>
+<meta name="claude:search" content="Herramienta que convierte un fichero FIT de actividad ciclista grabado en un Hammerhead Karoo con la extensión Dinámicas. Se elige el fichero, se convierte en el navegador y se descarga una versión con la fase de potencia en los campos nativos de Garmin. Página sencilla de una columna con un selector de archivo y un botón de descarga.">
+<style>
+  :root { --bg:#ffffff; --fg:#16181b; --muted:#5b6270; --line:#e3e6eb; --accent:#0b8fa3; --accent-ink:#ffffff; --ok:#1f7a3a; --err:#b42318; --card:#f6f7f9; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111315; --fg:#eceef1; --muted:#a3a9b4; --line:#2b2f35; --accent:#3cd0e3; --accent-ink:#0b1416; --ok:#5ccf83; --err:#ff8a80; --card:#1a1d21; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 28px 20px 48px; }
+  h1 { font-size: 1.6rem; margin: 0 0 6px; }
+  .lead { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  label.drop { display:block; border: 2px dashed var(--line); border-radius: 10px; padding: 22px; text-align:center; cursor:pointer; }
+  label.drop:hover, label.drop.over { border-color: var(--accent); }
+  input[type=file] { display:none; }
+  button, a.button { appearance:none; border:0; border-radius: 8px; padding: 12px 18px; font: inherit; font-weight: 600; cursor:pointer; background: var(--accent); color: var(--accent-ink); text-decoration:none; display:inline-block; }
+  button:disabled { opacity: .45; cursor: default; }
+  .row { display:flex; gap: 12px; flex-wrap: wrap; align-items:center; margin-top: 14px; }
+  .msg { margin-top: 14px; }
+  .ok { color: var(--ok); }
+  .err { color: var(--err); }
+  ol { padding-left: 1.2em; margin: 8px 0 0; }
+  li { margin: 4px 0; }
+  .small { font-size: .9rem; color: var(--muted); }
+  dl { display:grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 12px 0 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Conversor FIT para Garmin Connect</h1>
+  <p class="lead">Pasa la fase de potencia que graba la extensión Dinámicas del Karoo a los campos nativos de Garmin, para que Garmin Connect la trate como la de un Edge. El fichero se procesa en tu navegador y no se sube a ningún sitio.</p>
+
+  <div class="card">
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".fit,.FIT">
+      <strong>Elige el FIT de tu actividad</strong><br>
+      <span class="small">o arrástralo aquí</span>
+    </label>
+    <div class="row">
+      <button id="convert" disabled>Convertir</button>
+      <a class="button" id="download" hidden>Descargar FIT convertido</a>
+    </div>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <dl id="report" hidden></dl>
+  </div>
+
+  <div class="card">
+    <strong>Cómo usarlo</strong>
+    <ol>
+      <li>Descarga el FIT original de la actividad (desde el panel web de Hammerhead o desde la plataforma a la que se sincroniza).</li>
+      <li>Conviértelo aquí y descarga el resultado.</li>
+      <li>En la web de Garmin Connect, usa la opción de importar datos y sube el fichero convertido.</li>
+    </ol>
+    <p class="small">Qué cambia: la fase de potencia y la fase de potencia máxima pasan a los campos nativos por segundo y en los resúmenes de vuelta y actividad, y se añaden potencia y cadencia medias sentado/de pie. El PCO, la posición, la eficacia del par y la suavidad ya van en campos nativos desde el Karoo. Intervals.icu y Runalyze leen el FIT original sin convertir.</p>
+  </div>
+</main>
+
+<script type="module">
+import * as sdk from "https://cdn.jsdelivr.net/npm/@garmin/fitsdk@21.223.0/src/index.js";
+
+// Conversor de FIT de la extensión Dinámicas (Karoo) a campos nativos de Garmin.
+//
+// La extensión graba la fase de potencia como developer fields porque karoo-ext no puede escribir los
+// campos FIT que son listas (record 69-72, session/lap 116-121 y 102-107). Este código lee el FIT del
+// Karoo y reescribe esos datos en los campos nativos, para que Garmin Connect y otras plataformas los
+// traten como los de un Edge. No toca el resto del fichero.
+//
+// Uso: convertFit(sdk, bytes) -> { bytes, report }   (sdk = { Decoder, Encoder, Stream, Profile })
+
+const STANDING = new Set([1, 3]); // rider_position_type: standing, transition_to_standing
+
+function circularMean(values) {
+  let s = 0, c = 0, n = 0;
+  for (const d of values) {
+    if (d == null || Number.isNaN(d)) continue;
+    const r = (d * Math.PI) / 180;
+    s += Math.sin(r); c += Math.cos(r); n++;
+  }
+  if (n === 0) return null;
+  const m = (Math.atan2(s, c) * 180) / Math.PI;
+  return (m + 360) % 360;
+}
+
+function mean(values) {
+  const v = values.filter((x) => x != null && !Number.isNaN(x));
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+}
+
+// Grados -> valor que el SDK escalará (0,7111 = 256/360). 360 se pliega a 0 para no desbordar uint8.
+function angle(d) {
+  if (d == null || Number.isNaN(d)) return null;
+  const a = ((d % 360) + 360) % 360;
+  return a >= 359.5 ? 0 : a;
+}
+
+function pair(a, b) {
+  const x = angle(a), y = angle(b);
+  return x == null || y == null ? null : [x, y];
+}
+
+const DEV = {
+  lpps: "left_power_phase_start", lppe: "left_power_phase_end",
+  lppps: "left_power_phase_peak_start", lpppe: "left_power_phase_peak_end",
+  rpps: "right_power_phase_start", rppe: "right_power_phase_end",
+  rppps: "right_power_phase_peak_start", rpppe: "right_power_phase_peak_end",
+  pos: "rider_position",
+};
+const CONVERTED = new Set([DEV.lpps, DEV.lppe, DEV.lppps, DEV.lpppe, DEV.rpps, DEV.rppe, DEV.rppps, DEV.rpppe]);
+
+/** Estadísticas de dinámicas de un conjunto de records ya normalizados. */
+function stats(rows) {
+  const ped = rows.filter((r) => (r.power ?? 0) > 0 || (r.cadence ?? 0) > 0);
+  const col = (k) => ped.map((r) => r[k]);
+  const pp = (s, e) => {
+    const a = circularMean(col(s)), b = circularMean(col(e));
+    return a == null || b == null ? null : pair(a, b);
+  };
+  const withPos = ped.filter((r) => r.pos != null);
+  const seated = withPos.filter((r) => !STANDING.has(r.pos));
+  const standing = withPos.filter((r) => STANDING.has(r.pos));
+  let standCount = 0, last = null;
+  for (const r of withPos) {
+    const st = STANDING.has(r.pos);
+    if (st && last !== true) standCount++;
+    last = st;
+  }
+  const maxOf = (rs) => (rs.length ? Math.max(...rs.map((r) => r.power ?? 0)) : null);
+  const round = (v) => (v == null ? null : Math.round(v));
+  return {
+    leftPP: pp("lpps", "lppe"), leftPPP: pp("lppps", "lpppe"),
+    rightPP: pp("rpps", "rppe"), rightPPP: pp("rppps", "rpppe"),
+    leftPco: round(mean(col("lpco"))), rightPco: round(mean(col("rpco"))),
+    hasPosition: withPos.length > 0,
+    timeStanding: standing.length, // 1 record = 1 s
+    standCount,
+    avgPowerPosition: [round(mean(seated.map((r) => r.power))) ?? 0, round(mean(standing.map((r) => r.power))) ?? 0],
+    maxPowerPosition: [maxOf(seated) ?? 0, maxOf(standing) ?? 0],
+    avgCadencePosition: [round(mean(seated.map((r) => r.cadence))) ?? 0, round(mean(standing.map((r) => r.cadence))) ?? 0],
+  };
+}
+
+function applySummary(msg, s, prefix) {
+  // prefix: "" para session (avgLeftPowerPhase…), igual para lap (mismos nombres en el perfil).
+  let changed = 0;
+  const set = (k, v) => {
+    if (v == null) return;
+    msg[prefix + k] = v;
+    changed++;
+  };
+  set("avgLeftPowerPhase", s.leftPP);
+  set("avgLeftPowerPhasePeak", s.leftPPP);
+  set("avgRightPowerPhase", s.rightPP);
+  set("avgRightPowerPhasePeak", s.rightPPP);
+  if (msg.avgLeftPco == null) set("avgLeftPco", s.leftPco);
+  if (msg.avgRightPco == null) set("avgRightPco", s.rightPco);
+  if (s.hasPosition) {
+    if (msg.timeStanding == null) set("timeStanding", s.timeStanding);
+    if (msg.standCount == null) set("standCount", s.standCount);
+    set("avgPowerPosition", s.avgPowerPosition);
+    set("maxPowerPosition", s.maxPowerPosition);
+    set("avgCadencePosition", s.avgCadencePosition);
+  }
+  return changed;
+}
+
+function convertFit(sdk, bytes, { keepDeveloperFields = false } = {}) {
+  const { Decoder, Encoder, Stream, Profile } = sdk;
+  const stream = Stream.fromByteArray(bytes);
+  const decoder = new Decoder(stream);
+  if (!decoder.isFIT()) throw new Error("El fichero no es un FIT.");
+  if (!decoder.checkIntegrity()) throw new Error("El FIT está dañado (no pasa la comprobación de integridad).");
+
+  const ordered = [];
+  const fieldDescriptions = {};
+  const { errors } = decoder.read({
+    mesgListener: (mesgNum, message) => ordered.push([mesgNum, message]),
+    fieldDescriptionListener: (key, developerDataIdMesg, fieldDescriptionMesg) => {
+      fieldDescriptions[key] = { developerDataIdMesg, fieldDescriptionMesg };
+    },
+    mergeHeartRates: false,
+  });
+  if (errors && errors.length) throw new Error("No se pudo leer el FIT: " + errors[0].message);
+
+  // Clave del developer field -> nombre
+  const nameOf = {};
+  for (const [key, { fieldDescriptionMesg }] of Object.entries(fieldDescriptions)) nameOf[key] = fieldDescriptionMesg.fieldName;
+
+  const M = Profile.MesgNum;
+  const rows = [];
+  let recordsConverted = 0;
+
+  for (const [num, msg] of ordered) {
+    if (num !== M.RECORD) continue;
+    const dev = {};
+    for (const [k, v] of Object.entries(msg.developerFields ?? {})) if (nameOf[k]) dev[nameOf[k]] = v;
+    const row = {
+      t: msg.timestamp instanceof Date ? msg.timestamp.getTime() : msg.timestamp,
+      power: msg.power, cadence: msg.cadence,
+      lpco: msg.leftPco, rpco: msg.rightPco,
+      lpps: dev[DEV.lpps], lppe: dev[DEV.lppe], lppps: dev[DEV.lppps], lpppe: dev[DEV.lpppe],
+      rpps: dev[DEV.rpps], rppe: dev[DEV.rppe], rppps: dev[DEV.rppps], rpppe: dev[DEV.rpppe],
+      pos: dev[DEV.pos],
+    };
+    rows.push(row);
+    let any = false;
+    const put = (field, v) => { if (v != null) { msg[field] = v; any = true; } };
+    put("leftPowerPhase", pair(row.lpps, row.lppe));
+    put("leftPowerPhasePeak", pair(row.lppps, row.lpppe));
+    put("rightPowerPhase", pair(row.rpps, row.rppe));
+    put("rightPowerPhasePeak", pair(row.rppps, row.rpppe));
+    if (any) recordsConverted++;
+    if (!keepDeveloperFields && msg.developerFields) {
+      for (const k of Object.keys(msg.developerFields)) if (CONVERTED.has(nameOf[k])) delete msg.developerFields[k];
+    }
+  }
+
+  // Resúmenes: actividad y vueltas, calculados a partir de los records.
+  let sessions = 0, laps = 0;
+  const tOf = (d) => (d instanceof Date ? d.getTime() : d);
+  for (const [num, msg] of ordered) {
+    if (num !== M.SESSION && num !== M.LAP) continue;
+    const start = tOf(msg.startTime);
+    const end = tOf(msg.timestamp);
+    const subset = start != null && end != null ? rows.filter((r) => r.t >= start && r.t <= end) : rows;
+    const s = stats(subset);
+    const changed = applySummary(msg, s, "");
+    if (!keepDeveloperFields && msg.developerFields) {
+      for (const k of Object.keys(msg.developerFields)) {
+        const n = nameOf[k] ?? "";
+        if (n.startsWith("avg_left_power_phase") || n.startsWith("avg_right_power_phase")) delete msg.developerFields[k];
+      }
+    }
+    if (changed) num === M.SESSION ? sessions++ : laps++;
+  }
+
+  const encoder = new Encoder({ fieldDescriptions });
+  // Se reescriben todos los mensajes en su orden original (incluidos developer_data_id y
+  // field_description, que el Encoder necesita ver antes de los valores de desarrollador).
+  let skipped = 0;
+  for (const [num, msg] of ordered) {
+    try {
+      encoder.onMesg(num, msg);
+    } catch (e) {
+      // Mensajes privados del fabricante que el perfil público no describe: se omiten.
+      skipped++;
+    }
+  }
+  const out = encoder.close();
+  return {
+    bytes: out,
+    report: {
+      records: rows.length,
+      recordsConverted,
+      sessions,
+      laps,
+      skipped,
+      hasDynamics: recordsConverted > 0 || rows.some((r) => r.lpco != null || r.pos != null),
+    },
+  };
+}
+
+
+const $ = (id) => document.getElementById(id);
+let current = null;
+let converted = null; // { bytes, name }
+
+// Dentro de claude.ai la descarga va por la capacidad "downloads" (que no admite .fit: se entrega en .zip).
+// Abierta como fichero normal en un navegador, se descarga el .fit directamente.
+let downloadsApi = null;
+if (window.claude && typeof window.claude.use === "function") {
+  window.claude.use("downloads").then((d) => { downloadsApi = d; }).catch(() => { downloadsApi = null; });
+}
+
+function crc32(buf) {
+  let crc = 0xffffffff;
+  for (let n = 0; n < buf.length; n++) {
+    let c = (crc ^ buf[n]) & 0xff;
+    for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1;
+    crc = (crc >>> 8) ^ c;
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+// ZIP de un solo fichero sin compresión.
+function zipOne(name, data) {
+  const fname = new TextEncoder().encode(name);
+  const crc = crc32(data);
+  const local = new DataView(new ArrayBuffer(30));
+  local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true); local.setUint16(12, 0x21, true);
+  local.setUint32(14, crc, true); local.setUint32(18, data.length, true); local.setUint32(22, data.length, true);
+  local.setUint16(26, fname.length, true);
+  const central = new DataView(new ArrayBuffer(46));
+  central.setUint32(0, 0x02014b50, true); central.setUint16(4, 20, true); central.setUint16(6, 20, true);
+  central.setUint16(14, 0x21, true); central.setUint32(16, crc, true); central.setUint32(20, data.length, true);
+  central.setUint32(24, data.length, true); central.setUint16(28, fname.length, true);
+  const cdOffset = 30 + fname.length + data.length;
+  const cdSize = 46 + fname.length;
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, 1, true); end.setUint16(10, 1, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, cdOffset, true);
+  const out = new Uint8Array(cdOffset + cdSize + 22);
+  let o = 0;
+  for (const part of [new Uint8Array(local.buffer), fname, data, new Uint8Array(central.buffer), fname, new Uint8Array(end.buffer)]) {
+    out.set(part, o); o += part.length;
+  }
+  return out;
+}
+
+function setFile(f) {
+  current = f;
+  $("convert").disabled = !f;
+  $("download").hidden = true;
+  $("report").hidden = true;
+  converted = null;
+  $("msg").textContent = f ? `Seleccionado: ${f.name}` : "";
+  $("msg").className = "msg";
+}
+
+$("file").addEventListener("change", (e) => setFile(e.target.files[0] || null));
+const drop = $("drop");
+["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => setFile(e.dataTransfer.files[0] || null));
+
+$("download").addEventListener("click", async (e) => {
+  if (!downloadsApi || !converted) return; // sin la capacidad, el enlace descarga por sí mismo
+  e.preventDefault();
+  const msg = $("msg");
+  try {
+    await downloadsApi.save({ filename: converted.name.replace(/\.fit$/, ".zip"), data: zipOne(converted.name, converted.bytes) });
+    msg.textContent = "Guardado. Descomprime el .zip y sube el .fit a Garmin Connect.";
+    msg.className = "msg ok";
+  } catch (err) {
+    if (err && err.code === "declined") return;
+    msg.textContent = "No se pudo guardar aquí (" + ((err && err.code) || "error") + "). Abre este conversor en un navegador.";
+    msg.className = "msg err";
+  }
+});
+
+$("convert").addEventListener("click", async () => {
+  if (!current) return;
+  const msg = $("msg");
+  try {
+    const bytes = new Uint8Array(await current.arrayBuffer());
+    const { bytes: out, report } = convertFit(sdk, bytes);
+    converted = { bytes: out, name: current.name.replace(/\.fit$/i, "") + "-garmin.fit" };
+    const dl = $("download");
+    if (dl.href) URL.revokeObjectURL(dl.href);
+    if (downloadsApi) {
+      dl.removeAttribute("href");
+      dl.removeAttribute("download");
+      dl.textContent = "Descargar (.zip con el FIT)";
+    } else {
+      dl.href = URL.createObjectURL(new Blob([out], { type: "application/octet-stream" }));
+      dl.download = converted.name;
+      dl.textContent = "Descargar FIT convertido";
+    }
+    dl.hidden = false;
+    const rep = $("report");
+    rep.innerHTML = "";
+    const rows = [
+      ["Registros", report.records],
+      ["Con fase de potencia", report.recordsConverted],
+      ["Vueltas actualizadas", report.laps],
+      ["Resumen de actividad", report.sessions ? "actualizado" : "sin cambios"],
+    ];
+    if (report.skipped) rows.push(["Mensajes privados omitidos", report.skipped]);
+    for (const [k, v] of rows) {
+      const dt = document.createElement("dt"); dt.textContent = k;
+      const dd = document.createElement("dd"); dd.textContent = v;
+      rep.append(dt, dd);
+    }
+    rep.hidden = false;
+    if (report.recordsConverted > 0) {
+      msg.textContent = "Listo. Descarga el fichero y súbelo a Garmin Connect.";
+      msg.className = "msg ok";
+    } else {
+      msg.textContent = report.hasDynamics
+        ? "El fichero tiene PCO o posición, pero no fase de potencia. Se ha generado igualmente."
+        : "Este FIT no tiene datos de la extensión Dinámicas. ¿Estaba activa la extensión durante la actividad?";
+      msg.className = "msg err";
+    }
+  } catch (e) {
+    msg.textContent = e.message || String(e);
+    msg.className = "msg err";
+  }
+});
+</script>
+</body>
+</html>

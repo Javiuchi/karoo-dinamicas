@@ -1,0 +1,7 @@
+{
+  "name": "dinamicas-tools",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node test/prueba-conversor.mjs", "build": "sh build-conversor.sh" },
+  "dependencies": { "@garmin/fitsdk": "21.223.0" }
+}
