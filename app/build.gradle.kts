@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -26,7 +28,7 @@ android {
         if (keystoreB64 != null) {
             create("release") {
                 val file = File.createTempFile("dinamicas", ".jks")
-                file.writeBytes(java.util.Base64.getDecoder().decode(keystoreB64))
+                file.writeBytes(Base64.getDecoder().decode(keystoreB64))
                 storeFile = file
                 storePassword = System.getenv("KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("KEY_ALIAS")
