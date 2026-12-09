@@ -121,7 +121,7 @@ class DynamicsLogicTest {
             timeMs = 1_700_000_000_000, powerW = 250, cadenceRpm = 90, balanceRightPct = 51,
             position = RiderPosition.STANDING, pcoLeftMm = 3, pcoRightMm = -1,
             ppLeft = Angles(11.3, 191.3), pppLeft = Angles(56.3, 135.0),
-            ppRight = Angles(15.0, 200.0), pppRight = null, teLeft = 78.5, teRight = null, psLeft = 22.0, psRight = 23.5,
+            ppRight = Angles(15.0, 200.0), pppRight = null,
         )
         val line = RideStore.formatRow(LogRow(42, 1, snap))
         val back = RideStore.parseRow(line)
@@ -133,7 +133,5 @@ class DynamicsLogicTest {
         assertEquals(snap.pcoRightMm, back.snap.pcoRightMm)
         assertEquals(snap.ppLeft!!.start, back.snap.ppLeft!!.start, 0.05)
         assertNull(back.snap.pppRight)
-        assertNull(back.snap.teRight)
-        assertEquals(23.5, back.snap.psRight!!, 1e-9)
     }
 }
