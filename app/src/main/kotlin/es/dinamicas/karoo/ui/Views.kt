@@ -10,10 +10,11 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.LiveState
 import es.dinamicas.karoo.data.Snapshot
@@ -101,10 +102,26 @@ class LiveFieldView(context: Context) : View(context) {
     var state: LiveState = LiveState()
         set(v) { field = v; invalidate() }
 
+    private val diagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
     override fun onDraw(canvas: Canvas) {
         val t = context.uiTheme()
         canvas.drawColor(t.background)
         DynamicsPainter.drawFieldContent(canvas, FieldKind.FULL, state, width.toFloat(), height.toFloat(), context.bodyTextPx(), t)
+
+        val stLabel = when (state.status) {
+            AntLinkStatus.STARTING -> "ANT: iniciando"
+            AntLinkStatus.SEARCHING -> "ANT: buscando medidor"
+            AntLinkStatus.TRACKING -> "ANT: enganchado"
+            AntLinkStatus.NO_CHANNEL -> "ANT: sin canales libres"
+            AntLinkStatus.NO_ANT_SERVICE -> "ANT: sin servicio ANT+"
+            AntLinkStatus.STOPPED -> "ANT: parado"
+        }
+        val n = state.now
+        val info = "$stLabel · ${n.powerW ?: "—"} W · ${n.cadenceRpm ?: "—"} rpm · din:${if (n.hasDynamics) "SI" else "NO"}"
+        diagPaint.textSize = context.dp(12f)
+        diagPaint.color = t.quiet
+        canvas.drawText(info, context.dp(8f), context.dp(16f), diagPaint)
     }
 }
 
@@ -253,3 +270,10 @@ class TimeSeriesView(context: Context) : View(context) {
 }
 
 fun Context.centered(text: String): TextView = bodyText(text, quiet = true).apply { gravity = Gravity.CENTER }
+```[cite: 24]
+
+### Qué mirar cuando lo compiles y pruebes
+1. Pega este `Views.kt`, haz *commit* y *push* para compilar y vuelve a instalar el APK en el Karoo.
+2. Abre la app, entra en **Probar en vivo** y pedalea unos segundos: en la esquina superior izquierda del recuadro verás qué estado marca exactamente (`ANT: buscando medidor`, `ANT: enganchado`, `ANT: sin canales libres`...) y si entran `W`, `rpm` o `din:SI`[cite: 11, 20, 24].
+
+¿Qué texto de diagnóstico te aparece arriba en **Probar en vivo** cuando pedaleas?
