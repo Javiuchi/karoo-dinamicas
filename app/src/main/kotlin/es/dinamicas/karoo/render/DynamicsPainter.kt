@@ -54,6 +54,7 @@ object DynamicsPainter {
     private val reusablePedalArea = RectF()
     private val reusableBottomArea = RectF()
     private val reusableCellRect = RectF()
+    private val reusableClipRect = RectF()
 
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -133,21 +134,21 @@ object DynamicsPainter {
         showAngles: Boolean = true, maxTextWidth: Float = r * 2.8f,
     ) {
         val safeR = max(10f, r)
-        val trackW = max(2f, safeR * 0.12f)
+        val trackW = max(1.5f, safeR * 0.10f)
         c.drawCircle(cx, cy, safeR, configureStroke(theme.grid, trackW))
 
-        val ri = safeR * 0.70f
-        val innerTrackW = max(1.5f, safeR * 0.09f)
+        val ri = safeR * 0.68f
+        val innerTrackW = max(1.5f, safeR * 0.08f)
         c.drawCircle(cx, cy, ri, configureStroke(theme.grid, innerTrackW))
 
-        // Marcas cardinales contenidas dentro del radio exterior
+        // Marcas cardinales contenidas estrictamente dentro del radio exterior
         for (a in 0 until 360 step 90) {
             val rad = Math.toRadians(a.toDouble() - 90.0)
             val isTop = a == 0
-            val w = max(1.5f, safeR * (if (isTop) 0.055f else 0.035f))
+            val w = max(1.5f, safeR * (if (isTop) 0.05f else 0.03f))
             val color = if (isTop) theme.text else theme.quiet
-            val rIn = if (isTop) ri * 0.82f else safeR * 0.86f
-            val rOut = safeR * 0.98f
+            val rIn = if (isTop) ri * 0.78f else ri + (safeR - ri) * 0.25f
+            val rOut = safeR - trackW * 0.5f
             val cosA = cos(rad).toFloat()
             val sinA = sin(rad).toFloat()
             c.drawLine(
@@ -159,10 +160,13 @@ object DynamicsPainter {
             )
         }
 
-        // Arco exterior (PP): insetado la mitad del grosor para no sobresalir del radio
+        // Arco exterior (PP): estrictamente contenido entre ri y safeR
         pp?.let {
-            val w = max(3.5f, min(safeR * 0.16f, (safeR - ri) * 0.55f))
-            val arcR = max(4f, safeR - w * 0.5f)
+            val bandOuter = safeR - trackW * 0.5f
+            val bandInner = ri + innerTrackW * 0.5f
+            val maxBand = max(2f, bandOuter - bandInner)
+            val w = max(2.5f, min(safeR * 0.14f, maxBand * 0.70f))
+            val arcR = max(2f, bandOuter - w * 0.5f)
             reusableRect.set(cx - arcR, cy - arcR, cx + arcR, cy + arcR)
             c.drawArc(
                 reusableRect,
@@ -173,10 +177,11 @@ object DynamicsPainter {
             )
         }
 
-        // Arco interior (PPP): insetado la mitad del grosor dentro del anillo interior
+        // Arco interior (PPP): estrictamente contenido dentro del anillo interior ri
         ppp?.let {
-            val w = max(3.5f, min(safeR * 0.16f, ri * 0.24f))
-            val arcRi = max(3f, ri - w * 0.5f)
+            val innerMax = ri - innerTrackW * 0.5f
+            val w = max(2.5f, min(safeR * 0.14f, innerMax * 0.30f))
+            val arcRi = max(2f, innerMax - w * 0.5f)
             reusableRect.set(cx - arcRi, cy - arcRi, cx + arcRi, cy + arcRi)
             c.drawArc(
                 reusableRect,
@@ -188,7 +193,7 @@ object DynamicsPainter {
         }
 
         // Etiqueta del lado (I / D) con tamaño estable proporcional al círculo interior
-        val stableLabelSize = max(11f, min(ri * 0.65f, textPx * 0.78f))
+        val stableLabelSize = max(11f, min(ri * 0.62f, textPx * 0.78f))
         val lp = configureText(theme.text, stableLabelSize, bold = true, condensed = true)
         c.drawText(label, cx, cy + lp.textSize * 0.35f, lp)
 
@@ -196,12 +201,12 @@ object DynamicsPainter {
             val angles = anglesText(pp)
             val peak = "pico " + anglesText(ppp)
 
-            val apSize = max(11f, min(textPx * 0.72f, safeR * 0.46f))
-            val pkSize = max(10f, min(textPx * 0.60f, safeR * 0.38f))
+            val apSize = max(11f, min(textPx * 0.72f, safeR * 0.44f))
+            val pkSize = max(10f, min(textPx * 0.60f, safeR * 0.36f))
 
-            val y1 = cy + safeR + apSize * 1.15f
+            val y1 = cy + safeR + trackW * 0.5f + apSize * 1.10f
             c.drawText(angles, cx, y1, configureText(theme.text, apSize, bold = true, condensed = true))
-            c.drawText(peak, cx, y1 + pkSize * 1.20f, configureText(theme.peak, pkSize, bold = true, condensed = true))
+            c.drawText(peak, cx, y1 + pkSize * 1.18f, configureText(theme.peak, pkSize, bold = true, condensed = true))
         }
     }
 
@@ -419,12 +424,37 @@ object DynamicsPainter {
     }
 
     fun drawCrankPair(c: Canvas, area: RectF, data: Snapshot, theme: Theme, textPx: Float, showAngles: Boolean = true) {
-        val textBlock = if (showAngles) textPx * 0.72f * 1.15f + textPx * 0.60f * 1.20f + 4f else 0f
+        val textBlock = if (showAngles) textPx * 0.72f * 1.15f + textPx * 0.60f * 1.18f + 4f else 0f
         val halfW = area.width() / 2f
-        val r = max(10f, min(halfW * 0.35f, (area.height() - textBlock) * 0.38f))
-        val cy = area.top + max(r + 2f, (area.height() - textBlock) * 0.44f)
-        drawCrank(c, area.left + halfW / 2f, cy, r, data.ppLeft, data.pppLeft, "I", theme, textPx, showAngles, halfW * 0.94f)
-        drawCrank(c, area.left + halfW * 1.5f, cy, r, data.ppRight, data.pppRight, "D", theme, textPx, showAngles, halfW * 0.94f)
+        val availH = max(12f, area.height() - textBlock)
+        val r = max(10f, min(halfW * 0.34f, availH * 0.38f))
+        val cy = max(area.top + r + 3f, area.top + availH * 0.48f)
+
+        drawSingleCrankSlot(c, area.left, area.top, halfW, area.height(), area.left + halfW * 0.5f, cy, r, data.ppLeft, data.pppLeft, "I", theme, textPx, showAngles)
+        drawSingleCrankSlot(c, area.left + halfW, area.top, halfW, area.height(), area.left + halfW * 1.5f, cy, r, data.ppRight, data.pppRight, "D", theme, textPx, showAngles)
+    }
+
+    private fun drawSingleCrankSlot(
+        c: Canvas,
+        slotLeft: Float,
+        slotTop: Float,
+        slotW: Float,
+        slotH: Float,
+        cx: Float,
+        cy: Float,
+        r: Float,
+        pp: Angles?,
+        ppp: Angles?,
+        label: String,
+        theme: Theme,
+        textPx: Float,
+        showAngles: Boolean,
+    ) {
+        c.save()
+        reusableClipRect.set(slotLeft, slotTop, slotLeft + slotW, slotTop + slotH)
+        c.clipRect(reusableClipRect)
+        drawCrank(c, cx, cy, r, pp, ppp, label, theme, textPx, showAngles, slotW * 0.94f)
+        c.restore()
     }
 
     fun drawPedalPair(
