@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Dinámicas</string>
     <string name="app_name_v2">Dinámicas v2</string>
+    <string name="extension_name">Dinámicas v2</string>
 
     <string name="dt_dinamicas">Dinámicas (completo)</string>
     <string name="dt_dinamicas_desc">Fase de potencia, PCO y posición de las dos piernas</string>
@@ -28,12 +29,4 @@
     <string name="dt_pct_pie_desc">Porcentaje del tiempo de pedaleo de pie en la actividad</string>
     <string name="dt_veces_pie">Veces de pie</string>
     <string name="dt_veces_pie_desc">Número de veces que te has puesto de pie en la actividad</string>
-    <string name="dt_ep_izq">EP izq. (%)</string>
-    <string name="dt_ep_izq_desc">Eficacia del par izquierda leída por ANT+</string>
-    <string name="dt_ep_der">EP der. (%)</string>
-    <string name="dt_ep_der_desc">Eficacia del par derecha leída por ANT+</string>
-    <string name="dt_sp_izq">SP izq. (%)</string>
-    <string name="dt_sp_izq_desc">Suavidad de pedaleo izquierda leída por ANT+</string>
-    <string name="dt_sp_der">SP der. (%)</string>
-    <string name="dt_sp_der_desc">Suavidad de pedaleo derecha leída por ANT+</string>
 </resources>
