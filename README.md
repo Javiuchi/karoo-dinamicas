@@ -14,7 +14,7 @@ Extensión para Karoo 3 (y Karoo 2) que lee las dinámicas de ciclismo de unos p
 
 1. Instala el APK en el Karoo. La forma más sencilla: abre en el móvil la página de la última versión de este repositorio (*Releases*), comparte el enlace de `karoo-dinamicas.apk` con la app **Hammerhead Companion** y acepta la instalación en el Karoo.
 2. En el Karoo, **vincula los Assioma por Bluetooth** (Sensores › Añadir). Si estaban vinculados por ANT+, elimina ese sensor: el Karoo y la extensión comparten la radio ANT+ y quien abre primero el canal del medidor se lo queda. Con los pedales por Bluetooth, el Karoo sigue grabando potencia, cadencia y balance, y la extensión lee las dinámicas por ANT+.
-3. Abre la app **Dinámicas** en el Karoo › *Pedales y ajustes* › *Buscar medidores* (pedalea un poco para despertar los pedales) y elige tu Assioma. También puedes dejar el modo automático.
+3. Abre **Dinámicas** desde la lista de apps y extensiones del Karoo › *Pedales y ajustes* › *Buscar medidores* (pedalea un poco para despertar los pedales) y elige tu Assioma. También puedes dejar el modo automático. Con *Probar en vivo* ves el campo completo sin empezar una actividad.
 4. Edita una página del perfil de ruta o de rodillo y añade los campos de **Dinámicas de ciclismo**.
 
 ## Campos
@@ -37,6 +37,12 @@ La app guarda un registro segundo a segundo de cada actividad (en su carpeta pri
 - **Intervals.icu / Runalyze / GoldenCheetah**: suben el FIT del Karoo tal cual. Los developer fields aparecen como streams; PCO, eventos de posición, eficacia del par y suavidad son nativos.
 - **Garmin Connect**: karoo-ext solo escribe valores escalares, y en el formato FIT la fase de potencia es una lista de ángulos. Por eso se graba como developer fields y hay que pasar el FIT por el **conversor** (`tools/conversor-fit.html`, también adjunto a cada versión) antes de subirlo a Garmin Connect. El conversor funciona en el navegador, no sube el fichero a ningún sitio, y escribe la fase de potencia en los campos nativos por segundo, por vuelta y de la actividad, junto con potencia y cadencia medias sentado/de pie.
 - **Pendiente de comprobar**: que Garmin Connect muestre sus gráficas de Dinámicas para un FIT cuyo fabricante es Hammerhead. Los campos son los mismos que escribe un Edge.
+
+## Si no aparecen datos
+
+- El campo dice «Buscando pedales por ANT+»: pedalea para despertar los Assioma y comprueba que no estén vinculados al Karoo por ANT+.
+- El campo dice «ANT+ ocupado»: el Karoo tiene todos los canales ANT+ en uso; quita sensores ANT+ que no uses.
+- Hay potencia pero no arcos ni PCO: comprueba con la app Favero Assioma que los pedales tienen el firmware al día; las dinámicas solo se emiten por ANT+ y mientras se pedalea.
 
 ## Limitaciones conocidas
 
