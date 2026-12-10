@@ -212,9 +212,9 @@ object DynamicsPainter {
 
     /**
      * Campo de fase de potencia:
-     * - Arriba del gráfico (en paralelo I y D): línea FP y debajo línea P (instantáneos, más grandes).
-     * - Centro: círculos I y D con distancia simétrica arriba y abajo.
-     * - Debajo del gráfico (en paralelo I y D): línea Med FP y debajo línea Med P (más pequeños).
+     * - Arriba: bloque FP y P separado del título con aire claro y separado del gráfico.
+     * - Centro: círculos I y D.
+     * - Abajo: bloque Med FP y Med P acercado al gráfico y con margen limpio respecto al borde inferior.
      */
     fun drawPhaseField(c: Canvas, area: RectF, state: LiveState, theme: Theme, textPx: Float) {
         val nowSnap = state.now
@@ -231,21 +231,21 @@ object DynamicsPainter {
         val botPppR = "Med P ${deg(ride?.pppRight?.arc)}"
 
         val halfW = area.width() / 2f
-        val colTextMaxW = max(24f, halfW * 0.92f)
+        val colTextMaxW = max(24f, halfW * 0.90f)
         val totalH = area.height()
 
         val measureP = makeTextPaint(theme.text, 10f, bold = true, condensed = false)
         val maxNowW = listOf(topPpL, topPpR, topPppL, topPppR).maxOf { measureP.measureText(it) }
         val maxAvgW = listOf(botPpL, botPpR, botPppL, botPppR).maxOf { measureP.measureText(it) }
 
-        val desiredNowSize = min(textPx * 0.88f, totalH * 0.088f)
+        val desiredNowSize = min(textPx * 0.86f, totalH * 0.084f)
         val nowSize = if (maxNowW > 0f && desiredNowSize * (maxNowW / 10f) > colTextMaxW) {
             max(12f, colTextMaxW * 10f / maxNowW)
         } else {
             max(12f, desiredNowSize)
         }
 
-        val desiredAvgSize = min(nowSize * 0.76f, totalH * 0.068f)
+        val desiredAvgSize = min(nowSize * 0.76f, totalH * 0.066f)
         val avgSize = if (maxAvgW > 0f && desiredAvgSize * (maxAvgW / 10f) > colTextMaxW) {
             max(10f, colTextMaxW * 10f / maxAvgW)
         } else {
@@ -253,16 +253,19 @@ object DynamicsPainter {
         }
 
         val lineStepNow = nowSize * 1.12f
-        val lineStepAvg = avgSize * 1.12f
-        val topGapFromTitle = max(6f, nowSize * 0.30f)
-        val botMarginFromBottom = max(4f, avgSize * 0.22f)
+        val lineStepAvg = avgSize * 1.10f
+
+        val topGapFromTitle = max(11f, nowSize * 0.62f)
+        val botMarginFromBottom = max(12f, avgSize * 0.68f)
 
         val topBlockH = topGapFromTitle + lineStepNow * 2f
         val botBlockH = lineStepAvg * 2f + botMarginFromBottom
 
-        val gapBetweenTextAndCrank = max(6f, nowSize * 0.40f)
-        val graphTop = area.top + topBlockH + gapBetweenTextAndCrank
-        val graphBottom = area.bottom - botBlockH - gapBetweenTextAndCrank
+        val topGapToCrank = max(10f, nowSize * 0.56f)
+        val botGapToCrank = max(6f, avgSize * 0.34f)
+
+        val graphTop = area.top + topBlockH + topGapToCrank
+        val graphBottom = area.bottom - botBlockH - botGapToCrank
         val availH = graphBottom - graphTop
 
         if (availH < 24f) {
@@ -276,7 +279,7 @@ object DynamicsPainter {
         val yBot2 = area.bottom - botMarginFromBottom
         val yBot1 = yBot2 - lineStepAvg
 
-        val r = max(10f, min(halfW * 0.36f, availH * 0.44f))
+        val r = max(10f, min(halfW * 0.35f, availH * 0.43f))
         val cy = (graphTop + graphBottom) * 0.5f
 
         val cxL = area.left + halfW * 0.5f
@@ -298,7 +301,7 @@ object DynamicsPainter {
 
     /**
      * Plataforma del pedal vista desde arriba con el punto de apoyo (PCO) instantáneo.
-     * Jerarquía tipográfica alineada con Fase de potencia: valor instantáneo mayor y media menor.
+     * Gráfico de altura reducida para dejar amplio respiro en los textos y evitar bordes pegados.
      */
     fun drawPedal(
         c: Canvas,
@@ -312,13 +315,13 @@ object DynamicsPainter {
         avgMm: Double? = null,
     ) {
         val showDualLines = avgMm != null
-        val colW = max(24f, rect.width() * 0.94f)
+        val colW = max(24f, rect.width() * 0.90f)
         val nowStr = mmText(pcoMm)
         val avgStr = avgMm?.let { "Med ${mmText(it)}" } ?: ""
         val h = rect.height()
 
         val labelSize = fitTextSize(
-            desiredPx = min(textPx * 0.56f, h * 0.13f),
+            desiredPx = min(textPx * 0.54f, h * 0.12f),
             minPx = 10f,
             text = "EXT",
             maxWidth = colW * 0.34f,
@@ -326,7 +329,7 @@ object DynamicsPainter {
             condensed = false,
         )
         val valueBaseSize = fitTextSize(
-            desiredPx = if (showDualLines) min(textPx * 0.86f, h * 0.195f) else min(textPx * 0.88f, h * 0.24f),
+            desiredPx = if (showDualLines) min(textPx * 0.84f, h * 0.19f) else min(textPx * 0.86f, h * 0.24f),
             minPx = 12f,
             text = nowStr,
             maxWidth = colW,
@@ -344,34 +347,30 @@ object DynamicsPainter {
             )
         } else 0f
 
-        val topLabelY = rect.top + labelSize * 0.95f
-        val bodyTop = topLabelY + labelSize * 0.25f
+        val topPad = max(6f, labelSize * 0.45f)
+        val botPad = max(8f, avgSize * 0.50f)
 
-        val bottomY = rect.bottom - 2f
-        val avgY = if (showDualLines) bottomY - avgSize * 0.10f else 0f
-        val nowY = if (showDualLines) {
-            avgY - avgSize * 1.15f
-        } else {
-            bottomY - valueBaseSize * 0.10f
-        }
-        val gapAboveNow = max(4f, valueBaseSize * 0.20f)
-        val bodyBottom = nowY - valueBaseSize * 0.92f - gapAboveNow
+        val topLabelY = rect.top + topPad + labelSize * 0.92f
+        val bodyTop = topLabelY + max(4f, labelSize * 0.28f)
+
+        val compactPedalH = max(12f, min(h * 0.16f, valueBaseSize * 0.82f))
+        val bodyBottom = min(rect.bottom - botPad - valueBaseSize * 1.6f, bodyTop + compactPedalH)
 
         val body = RectF(
-            rect.left + rect.width() * 0.02f,
+            rect.left + rect.width() * 0.05f,
             bodyTop,
-            rect.right - rect.width() * 0.02f,
-            max(bodyTop + 20f, bodyBottom),
+            rect.right - rect.width() * 0.05f,
+            max(bodyTop + 10f, bodyBottom),
         )
-        if (body.height() < 8f || body.width() < 24f) return
+        if (body.height() < 6f || body.width() < 24f) return
 
-        val radius = min(body.height(), body.width()) * 0.22f
+        val radius = min(body.height() * 0.32f, body.width() * 0.14f)
         c.drawRoundRect(body, radius, radius, makeFillPaint(theme.surface))
         c.drawRoundRect(
             body,
             radius,
             radius,
-            makeStrokePaint(theme.grid, max(2f, body.height() * 0.055f)),
+            makeStrokePaint(theme.grid, max(1.8f, body.height() * 0.06f)),
         )
 
         c.drawLine(
@@ -379,7 +378,7 @@ object DynamicsPainter {
             body.top + 2f,
             body.centerX(),
             body.bottom - 2f,
-            makeStrokePaint(theme.quiet, max(1.5f, body.height() * 0.035f), dashed = true),
+            makeStrokePaint(theme.quiet, max(1.4f, body.height() * 0.045f), dashed = true),
         )
 
         val outsideLeft = isLeft
@@ -437,7 +436,7 @@ object DynamicsPainter {
 
         if (pcoMm != null) {
             val x = xFor(pcoMm)
-            val rDot = max(6.5f, min(body.height() * 0.30f, 12f))
+            val rDot = max(5f, min(body.height() * 0.34f, 9f))
             val dotColor = when {
                 pcoMm > 0.0 -> theme.pcoPos
                 pcoMm < 0.0 -> theme.pcoNeg
@@ -448,7 +447,7 @@ object DynamicsPainter {
                 x,
                 body.centerY(),
                 rDot,
-                makeStrokePaint(theme.background, max(1.8f, rDot * 0.28f)),
+                makeStrokePaint(theme.background, max(1.6f, rDot * 0.28f)),
             )
         }
 
@@ -458,6 +457,15 @@ object DynamicsPainter {
             pcoMm < 0.0 -> theme.pcoNeg
             else -> theme.text
         }
+
+        val bottomLimit = rect.bottom - botPad
+        val avgY = if (showDualLines) bottomLimit - avgSize * 0.08f else 0f
+        val nowY = if (showDualLines) {
+            avgY - avgSize * 1.20f
+        } else {
+            bottomLimit - valueBaseSize * 0.08f
+        }
+
         c.drawText(
             nowStr,
             body.centerX(),
@@ -506,25 +514,56 @@ object DynamicsPainter {
     }
 
     fun drawMessage(c: Canvas, rect: RectF, message: String, theme: Theme, textPx: Float, color: Int = theme.quiet) {
-        val baseSize = max(12f, textPx * 0.80f)
-        val measureP = makeTextPaint(color, baseSize, bold = true, condensed = false, align = Paint.Align.CENTER)
+        if (rect.width() <= 12f || rect.height() <= 12f) return
+        val maxLineW = max(16f, rect.width() * 0.88f)
+        val maxCap = max(12f, min(rect.height() * 0.18f, rect.width() * 0.11f))
+        var baseSize = max(11f, min(maxCap, textPx * 0.42f))
+
         val words = message.split(" ")
-        val lines = mutableListOf<String>()
-        var cur = ""
-        for (w in words) {
-            val t = if (cur.isEmpty()) w else "$cur $w"
-            if (measureP.measureText(t) > rect.width() * 0.92f && cur.isNotEmpty()) {
-                lines += cur
-                cur = w
-            } else cur = t
+        val longestWord = words.maxByOrNull { it.length } ?: message
+        baseSize = fitTextSize(
+            desiredPx = baseSize,
+            minPx = 10f,
+            text = longestWord,
+            maxWidth = maxLineW,
+            bold = true,
+            condensed = true,
+        )
+
+        var lines = emptyList<String>()
+        while (baseSize >= 10f) {
+            val measureP = makeTextPaint(color, baseSize, bold = true, condensed = true, align = Paint.Align.CENTER)
+            val built = mutableListOf<String>()
+            var cur = ""
+            for (w in words) {
+                val t = if (cur.isEmpty()) w else "$cur $w"
+                if (measureP.measureText(t) > maxLineW && cur.isNotEmpty()) {
+                    built += cur
+                    cur = w
+                } else {
+                    cur = t
+                }
+            }
+            if (cur.isNotEmpty()) built += cur
+
+            val lh = baseSize * 1.22f
+            if (built.size * lh <= rect.height() * 0.90f || baseSize <= 10f) {
+                lines = built
+                break
+            }
+            baseSize *= 0.92f
         }
-        if (cur.isNotEmpty()) lines += cur
-        val lh = baseSize * 1.2f
-        var y = rect.centerY() - (lines.size - 1) * lh / 2f + baseSize * 0.35f
+
+        c.save()
+        c.clipRect(rect)
+        val p = makeTextPaint(color, baseSize, bold = true, condensed = true, align = Paint.Align.CENTER)
+        val lh = baseSize * 1.22f
+        var y = rect.centerY() - ((lines.size - 1) * lh) * 0.5f + baseSize * 0.35f
         for (l in lines) {
-            c.drawText(l, rect.centerX(), y, makeTextPaint(color, baseSize, bold = true, condensed = false, align = Paint.Align.CENTER))
+            c.drawText(l, rect.centerX(), y, p)
             y += lh
         }
+        c.restore()
     }
 
     private fun title(c: Canvas, text: String, shortText: String, w: Float, theme: Theme, textPx: Float): Float {
@@ -596,7 +635,7 @@ object DynamicsPainter {
         val textBlock = if (showAngles) textPx * 0.82f * 1.12f + textPx * 0.68f * 1.18f + 4f else 0f
         val halfW = area.width() / 2f
         val availH = max(14f, area.height() - textBlock)
-        val r = max(10f, min(halfW * 0.36f, availH * 0.42f))
+        val r = max(10f, min(halfW * 0.35f, availH * 0.43f))
         val cy = max(area.top + r + 3f, area.top + availH * 0.50f)
 
         drawSingleCrankSlot(c, area.left, area.top, halfW, area.height(), area.left + halfW * 0.5f, cy, r, data.ppLeft, data.pppLeft, "I", theme, textPx, showAngles)
@@ -638,7 +677,7 @@ object DynamicsPainter {
         avgRight: Double? = null,
     ) {
         val halfW = area.width() / 2f
-        val pad = halfW * 0.025f
+        val pad = halfW * 0.03f
         drawPedal(c, RectF(area.left + pad, area.top, area.left + halfW - pad, area.bottom), left, true, theme, textPx, histL, avgMm = avgLeft)
         drawPedal(c, RectF(area.left + halfW + pad, area.top, area.right - pad, area.bottom), right, false, theme, textPx, histR, avgMm = avgRight)
     }
