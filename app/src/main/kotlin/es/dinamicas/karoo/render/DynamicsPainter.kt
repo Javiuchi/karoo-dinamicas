@@ -212,9 +212,10 @@ object DynamicsPainter {
 
     /**
      * Campo de fase de potencia:
-     * - Arriba: bloque FP y P separado del título con aire claro y separado del gráfico.
+     * - Arriba: bloque FP y P con margen limpio respecto al título y acercado en consonancia al gráfico.
      * - Centro: círculos I y D.
-     * - Abajo: bloque Med FP y Med P acercado al gráfico y con margen limpio respecto al borde inferior.
+     * - Abajo: bloque Med FP y Med P un poco más cerca del gráfico, con más separación entre líneas
+     *   y espacio de respiro respecto al borde inferior.
      */
     fun drawPhaseField(c: Canvas, area: RectF, state: LiveState, theme: Theme, textPx: Float) {
         val nowSnap = state.now
@@ -253,16 +254,16 @@ object DynamicsPainter {
         }
 
         val lineStepNow = nowSize * 1.12f
-        val lineStepAvg = avgSize * 1.10f
+        val lineStepAvg = avgSize * 1.24f
 
-        val topGapFromTitle = max(11f, nowSize * 0.62f)
-        val botMarginFromBottom = max(12f, avgSize * 0.68f)
+        val topGapFromTitle = max(12f, nowSize * 0.65f)
+        val botMarginFromBottom = max(16f, avgSize * 0.95f)
 
         val topBlockH = topGapFromTitle + lineStepNow * 2f
-        val botBlockH = lineStepAvg * 2f + botMarginFromBottom
+        val botBlockH = lineStepAvg + avgSize + botMarginFromBottom
 
-        val topGapToCrank = max(10f, nowSize * 0.56f)
-        val botGapToCrank = max(6f, avgSize * 0.34f)
+        val topGapToCrank = max(7f, nowSize * 0.38f)
+        val botGapToCrank = max(5f, avgSize * 0.28f)
 
         val graphTop = area.top + topBlockH + topGapToCrank
         val graphBottom = area.bottom - botBlockH - botGapToCrank
@@ -301,7 +302,8 @@ object DynamicsPainter {
 
     /**
      * Plataforma del pedal vista desde arriba con el punto de apoyo (PCO) instantáneo.
-     * Gráfico de altura reducida para dejar amplio respiro en los textos y evitar bordes pegados.
+     * Gráfico separado del título (casi centrado verticalmente en su franja) y textos más próximos
+     * al gráfico para dejar más espacio libre respecto al borde inferior de la caja.
      */
     fun drawPedal(
         c: Canvas,
@@ -347,14 +349,24 @@ object DynamicsPainter {
             )
         } else 0f
 
-        val topPad = max(6f, labelSize * 0.45f)
-        val botPad = max(8f, avgSize * 0.50f)
+        val topPad = max(5f, labelSize * 0.35f)
+        val botPad = max(14f, avgSize * 0.95f)
 
         val topLabelY = rect.top + topPad + labelSize * 0.92f
-        val bodyTop = topLabelY + max(4f, labelSize * 0.28f)
+        val compactPedalH = max(12f, min(h * 0.15f, valueBaseSize * 0.78f))
 
-        val compactPedalH = max(12f, min(h * 0.16f, valueBaseSize * 0.82f))
-        val bodyBottom = min(rect.bottom - botPad - valueBaseSize * 1.6f, bodyTop + compactPedalH)
+        val textBlockH = if (showDualLines) {
+            valueBaseSize + avgSize * 1.12f
+        } else {
+            valueBaseSize
+        }
+        val gapPedalToText = max(4f, valueBaseSize * 0.16f)
+        val belowLabelTop = topLabelY + max(8f, labelSize * 0.65f)
+        val aboveBottomLimit = rect.bottom - botPad - textBlockH - gapPedalToText
+
+        val midSpace = max(belowLabelTop + compactPedalH, aboveBottomLimit)
+        val bodyTop = max(belowLabelTop, (belowLabelTop + aboveBottomLimit - compactPedalH) * 0.5f)
+        val bodyBottom = min(midSpace, bodyTop + compactPedalH)
 
         val body = RectF(
             rect.left + rect.width() * 0.05f,
@@ -458,13 +470,8 @@ object DynamicsPainter {
             else -> theme.text
         }
 
-        val bottomLimit = rect.bottom - botPad
-        val avgY = if (showDualLines) bottomLimit - avgSize * 0.08f else 0f
-        val nowY = if (showDualLines) {
-            avgY - avgSize * 1.20f
-        } else {
-            bottomLimit - valueBaseSize * 0.08f
-        }
+        val nowY = body.bottom + gapPedalToText + valueBaseSize * 0.90f
+        val avgY = nowY + avgSize * 1.12f
 
         c.drawText(
             nowStr,
