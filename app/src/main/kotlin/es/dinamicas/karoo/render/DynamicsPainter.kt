@@ -302,8 +302,8 @@ object DynamicsPainter {
 
     /**
      * Plataforma del pedal vista desde arriba con el punto de apoyo (PCO) instantáneo.
-     * Gráfico separado del título (casi centrado verticalmente en su franja) y textos más próximos
-     * al gráfico para dejar más espacio libre respecto al borde inferior de la caja.
+     * Etiquetas superiores muy próximas al gráfico sin tocarlo, textos inferiores separados del gráfico
+     * con margen de respiro respecto al borde inferior y colores diferenciados entre instante y media.
      */
     fun drawPedal(
         c: Canvas,
@@ -349,24 +349,26 @@ object DynamicsPainter {
             )
         } else 0f
 
-        val topPad = max(5f, labelSize * 0.35f)
-        val botPad = max(14f, avgSize * 0.95f)
+        val topPad = max(6f, labelSize * 0.42f)
+        val botPad = max(16f, avgSize * 1.05f)
 
-        val topLabelY = rect.top + topPad + labelSize * 0.92f
         val compactPedalH = max(12f, min(h * 0.15f, valueBaseSize * 0.78f))
-
         val textBlockH = if (showDualLines) {
-            valueBaseSize + avgSize * 1.12f
+            valueBaseSize + avgSize * 1.15f
         } else {
             valueBaseSize
         }
-        val gapPedalToText = max(4f, valueBaseSize * 0.16f)
-        val belowLabelTop = topLabelY + max(8f, labelSize * 0.65f)
-        val aboveBottomLimit = rect.bottom - botPad - textBlockH - gapPedalToText
 
-        val midSpace = max(belowLabelTop + compactPedalH, aboveBottomLimit)
-        val bodyTop = max(belowLabelTop, (belowLabelTop + aboveBottomLimit - compactPedalH) * 0.5f)
-        val bodyBottom = min(midSpace, bodyTop + compactPedalH)
+        // Separamos los datos de abajo respecto al gráfico y dejamos buen aire hasta el borde inferior
+        val gapPedalToText = max(9f, valueBaseSize * 0.42f)
+        val minTopForBody = rect.top + topPad + labelSize * 1.25f + 2f
+        val maxBottomForBody = rect.bottom - botPad - textBlockH - gapPedalToText
+
+        val bodyBottom = max(minTopForBody + 10f, maxBottomForBody)
+        val bodyTop = max(minTopForBody, bodyBottom - compactPedalH)
+
+        // Etiquetas superiores muy cerca del gráfico sin tocarlo
+        val topLabelY = bodyTop - max(2.5f, labelSize * 0.18f)
 
         val body = RectF(
             rect.left + rect.width() * 0.05f,
@@ -469,9 +471,10 @@ object DynamicsPainter {
             pcoMm < 0.0 -> theme.pcoNeg
             else -> theme.text
         }
+        val avgColor = theme.phase
 
         val nowY = body.bottom + gapPedalToText + valueBaseSize * 0.90f
-        val avgY = nowY + avgSize * 1.12f
+        val avgY = nowY + avgSize * 1.15f
 
         c.drawText(
             nowStr,
@@ -485,7 +488,7 @@ object DynamicsPainter {
                 avgStr,
                 body.centerX(),
                 avgY,
-                makeTextPaint(theme.quiet, avgSize, bold = true, condensed = false, align = Paint.Align.CENTER),
+                makeTextPaint(avgColor, avgSize, bold = true, condensed = false, align = Paint.Align.CENTER),
             )
         }
     }
