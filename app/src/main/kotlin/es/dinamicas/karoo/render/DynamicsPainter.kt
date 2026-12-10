@@ -107,7 +107,14 @@ object DynamicsPainter {
         AntLinkStatus.STOPPED -> "Dinámicas en pausa"
     }
 
-    private fun fitTextSize(desiredPx: Float, minPx: Float, text: String, maxWidth: Float, bold: Boolean = true, condensed: Boolean = true): Float {
+    private fun fitTextSize(
+        desiredPx: Float,
+        minPx: Float,
+        text: String,
+        maxWidth: Float,
+        bold: Boolean = true,
+        condensed: Boolean = true,
+    ): Float {
         var sz = max(minPx, desiredPx)
         val p = makeTextPaint(Color.WHITE, sz, bold = bold, condensed = condensed)
         while (p.measureText(text) > maxWidth && sz > minPx) {
@@ -217,12 +224,14 @@ object DynamicsPainter {
         val halfW = area.width() / 2f
         val colTextMaxW = max(24f, halfW * 0.92f)
 
-        val bandSize = fitTextSize(
-            desiredPx = min(textPx * 0.68f, area.height() * 0.11f),
-            minPx = 10f,
-            text = maxOf(topStrL, topStrR, botStrL, botStrR, compareBy { it.length }),
-            maxWidth = colTextMaxW,
-        )
+        val measureP = makeTextPaint(theme.text, 10f, bold = true, condensed = true)
+        val maxMeasuredW = listOf(topStrL, topStrR, botStrL, botStrR).maxOf { measureP.measureText(it) }
+        val desiredBandSize = min(textPx * 0.68f, area.height() * 0.11f)
+        val bandSize = if (maxMeasuredW > 0f && desiredBandSize * (maxMeasuredW / 10f) > colTextMaxW) {
+            max(10f, colTextMaxW * 10f / maxMeasuredW)
+        } else {
+            max(10f, desiredBandSize)
+        }
         val bandH = bandSize * 1.30f
 
         val hasTopAndBottom = area.height() >= bandH * 2f + 28f
