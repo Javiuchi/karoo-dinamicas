@@ -44,5 +44,13 @@
                 android:name="io.hammerhead.karooext.EXTENSION_INFO"
                 android:resource="@xml/extension_info" />
         </service>
+
+        <receiver
+            android:name="es.dinamicas.karoo.extension.ToggleBottomMetricReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="es.dinamicas.karoo.v2.action.TOGGLE_BOTTOM_MODE" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

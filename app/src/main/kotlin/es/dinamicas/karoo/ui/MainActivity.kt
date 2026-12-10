@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -12,6 +13,7 @@ import es.dinamicas.karoo.data.AntController
 import es.dinamicas.karoo.data.Prefs
 import es.dinamicas.karoo.data.RideStore
 import es.dinamicas.karoo.data.RideSummary
+import es.dinamicas.karoo.extension.FullBottomModeStore
 import es.dinamicas.karoo.render.DynamicsPainter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +48,10 @@ class MainActivity : Activity() {
         buttons.addView(test, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addFull(buttons)
 
-        live = LiveFieldView(this).apply { visibility = android.view.View.GONE }
+        live = LiveFieldView(this).apply {
+            visibility = View.GONE
+            setOnClickListener { FullBottomModeStore.toggle() }
+        }
         root.addFull(live, dpi(380))
 
         root.addFull(sectionText("Actividades"))
@@ -82,19 +87,26 @@ class MainActivity : Activity() {
     private fun toggleLive() {
         liveOn = !liveOn
         if (liveOn) {
-            live.visibility = android.view.View.VISIBLE
+            live.visibility = View.VISIBLE
             AntController.acquire(this, HOLDER)
             liveJob = scope.launch {
-                AntController.live.collect { st ->
-                    live.state = st
-                    if (st.status == AntLinkStatus.TRACKING) refreshStatus()
+                launch {
+                    AntController.live.collect { st ->
+                        live.state = st
+                        if (st.status == AntLinkStatus.TRACKING) refreshStatus()
+                    }
+                }
+                launch {
+                    FullBottomModeStore.mode.collect {
+                        live.invalidate()
+                    }
                 }
             }
         } else {
             liveJob?.cancel()
             liveJob = null
             AntController.release(HOLDER)
-            live.visibility = android.view.View.GONE
+            live.visibility = View.GONE
         }
     }
 

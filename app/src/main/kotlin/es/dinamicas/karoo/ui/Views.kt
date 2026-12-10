@@ -19,6 +19,7 @@ import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.DynamicsHub
 import es.dinamicas.karoo.data.LiveState
 import es.dinamicas.karoo.data.Snapshot
+import es.dinamicas.karoo.extension.FullBottomModeStore
 import es.dinamicas.karoo.render.DynamicsPainter
 import es.dinamicas.karoo.render.FieldKind
 import es.dinamicas.karoo.render.Theme
@@ -135,12 +136,14 @@ class LiveFieldView(context: Context) : View(context) {
             canvas.drawText(info1, context.dp(8f), context.dp(14f), diagPaint)
             canvas.drawText(info2, context.dp(8f), context.dp(28f), diagPaint)
 
+            val mode = FullBottomModeStore.mode.value
             canvas.save()
             canvas.translate(0f, headerH)
-            DynamicsPainter.drawFieldContent(canvas, FieldKind.FULL, state, w, h - headerH, context.bodyTextPx(), t)
+            DynamicsPainter.drawFieldContent(canvas, FieldKind.FULL, state, w, h - headerH, context.bodyTextPx(), t, mode)
             canvas.restore()
         } else {
-            DynamicsPainter.drawFieldContent(canvas, FieldKind.FULL, state, w, h, context.bodyTextPx(), t)
+            val mode = FullBottomModeStore.mode.value
+            DynamicsPainter.drawFieldContent(canvas, FieldKind.FULL, state, w, h, context.bodyTextPx(), t, mode)
         }
     }
 }

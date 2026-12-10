@@ -1,6 +1,9 @@
 package es.dinamicas.karoo.extension
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.widget.RemoteViews
 import es.dinamicas.karoo.ant.AntLinkStatus
@@ -10,6 +13,7 @@ import es.dinamicas.karoo.data.AntController
 import es.dinamicas.karoo.data.LiveState
 import es.dinamicas.karoo.data.SegmentSummary
 import es.dinamicas.karoo.data.Snapshot
+import es.dinamicas.karoo.render.BottomMetricMode
 import es.dinamicas.karoo.render.DynamicsPainter
 import es.dinamicas.karoo.render.FieldKind
 import es.dinamicas.karoo.v2.R
@@ -25,9 +29,30 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.UUID
+
+/** Modo actual del bloque inferior en el campo completo ("DINÁMICAS"): PCO o POSICIÓN. */
+object FullBottomModeStore {
+    const val ACTION_TOGGLE_BOTTOM_MODE = "es.dinamicas.karoo.v2.action.TOGGLE_BOTTOM_MODE"
+    val mode = MutableStateFlow(BottomMetricMode.PCO)
+
+    fun toggle() {
+        mode.value = mode.value.next()
+    }
+}
+
+/** Receptor disparado al pulsar sobre el campo gráfico completo para alternar PCO / posición. */
+class ToggleBottomMetricReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context?, intent: Intent?) {
+        if (intent?.action == FullBottomModeStore.ACTION_TOGGLE_BOTTOM_MODE) {
+            FullBottomModeStore.toggle()
+        }
+    }
+}
 
 /** Campo numérico: un único valor que el Karoo pinta con su estilo. */
 class NumericDynamicsType(
@@ -72,24 +97,44 @@ class GraphicDynamicsType(
         val holder = "view-$typeId-${UUID.randomUUID()}"
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
-        fun render(state: LiveState) {
+        val togglePendingIntent: PendingIntent? = if (kind == FieldKind.FULL && !config.preview) {
+            val intent = Intent(context, ToggleBottomMetricReceiver::class.java).apply {
+                action = FullBottomModeStore.ACTION_TOGGLE_BOTTOM_MODE
+            }
+            PendingIntent.getBroadcast(
+                context,
+                typeId.hashCode(),
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        } else {
+            null
+        }
+
+        fun render(state: LiveState, bottomMode: BottomMetricMode) {
             val density = context.resources.displayMetrics.scaledDensity
             val textPx = config.textSize * density
             val (w, h) = config.viewSize
             val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
             runCatching {
-                val bmp = DynamicsPainter.renderField(kind, state, w, h, textPx, night)
+                val bmp = DynamicsPainter.renderField(kind, state, w, h, textPx, night, bottomMode)
                 val rv = RemoteViews(context.packageName, R.layout.field_image)
                 rv.setImageViewBitmap(R.id.field_image, bmp)
+                if (togglePendingIntent != null) {
+                    rv.setOnClickPendingIntent(R.id.field_image, togglePendingIntent)
+                }
                 emitter.updateView(rv)
             }.onFailure { Timber.w(it, "No se pudo dibujar el campo %s", typeId) }
         }
 
         if (config.preview) {
-            scope.launch { render(PREVIEW) }
+            scope.launch { render(PREVIEW, BottomMetricMode.PCO) }
         } else {
             AntController.acquire(context, holder)
-            scope.launch { AntController.live.collect { render(it) } }
+            scope.launch {
+                combine(AntController.live, FullBottomModeStore.mode) { st, mode -> st to mode }
+                    .collect { (st, mode) -> render(st, mode) }
+            }
         }
         emitter.setCancellable {
             scope.cancel()
