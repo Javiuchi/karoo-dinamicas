@@ -37,8 +37,6 @@ class Theme(val night: Boolean) {
 
 enum class FieldKind { FULL, PHASE, PCO, POSITION }
 
-enum class BottomMetricMode { PCO, POSITION; fun next(): BottomMetricMode = if (this == PCO) POSITION else PCO }
-
 /** Dibujo de los gráficos de Dinámicas, compartido por los campos en vivo y la pantalla de análisis. */
 object DynamicsPainter {
 
@@ -349,72 +347,6 @@ object DynamicsPainter {
         }
     }
 
-    /** Vista compacta de posición (sentado / de pie) con barra gráfica y datos para el bloque inferior. */
-    fun drawPositionCompact(c: Canvas, rect: RectF, position: RiderPosition?, ride: SegmentSummary?, theme: Theme, textPx: Float) {
-        if (rect.width() < 30f || rect.height() < 16f) return
-        val standing = position?.isStanding == true
-        val badgeText = when (position) {
-            null -> "POSICIÓN —"
-            RiderPosition.SEATED, RiderPosition.TRANSITION_TO_SEATED -> "SENTADO"
-            RiderPosition.STANDING, RiderPosition.TRANSITION_TO_STANDING -> "DE PIE"
-        }
-        val badgeColor = when {
-            position == null -> theme.quiet
-            standing -> theme.standing
-            else -> theme.seated
-        }
-
-        val headSize = max(10f, min(textPx * 0.68f, rect.height() * 0.34f))
-        val detailSize = max(9f, min(textPx * 0.56f, rect.height() * 0.28f))
-        val barH = max(7f, min(rect.height() * 0.24f, 16f))
-        val padX = rect.width() * 0.05f
-        val leftX = rect.left + padX
-        val rightX = rect.right - padX
-        val barW = max(10f, rightX - leftX)
-
-        val topY = rect.top + headSize * 0.95f
-        c.drawText(badgeText, leftX, topY, makeTextPaint(badgeColor, headSize, bold = true, condensed = true, align = Paint.Align.LEFT))
-
-        val pctText = ride?.standingPct?.let {
-            val standPct = it.roundToInt().coerceIn(0, 100)
-            val seatPct = 100 - standPct
-            "Sent. ${seatPct}% · Pie ${standPct}%"
-        } ?: ""
-        if (pctText.isNotEmpty()) {
-            c.drawText(pctText, rightX, topY, makeTextPaint(theme.text, detailSize, bold = true, condensed = true, align = Paint.Align.RIGHT))
-        }
-
-        val barTop = topY + max(3f, detailSize * 0.32f)
-        val barRect = RectF(leftX, barTop, rightX, min(rect.bottom - detailSize * 1.25f, barTop + barH))
-        val rad = barRect.height() * 0.35f
-        c.drawRoundRect(barRect, rad, rad, makeFillPaint(theme.grid))
-
-        val seatedS = ride?.seatedS ?: 0
-        val standingS = ride?.standingS ?: 0
-        val totalS = seatedS + standingS
-        if (totalS > 0 && barRect.height() >= 4f) {
-            val seatW = barW * seatedS.toFloat() / totalS
-            c.save()
-            c.clipRect(barRect)
-            if (seatW > 0f) {
-                c.drawRect(leftX, barRect.top, leftX + seatW, barRect.bottom, makeFillPaint(theme.seated))
-            }
-            if (standingS > 0) {
-                c.drawRect(leftX + seatW, barRect.top, rightX, barRect.bottom, makeFillPaint(theme.standing))
-            }
-            c.restore()
-            c.drawRoundRect(barRect, rad, rad, makeStrokePaint(theme.grid, 1.2f))
-        }
-
-        val summaryLine = if (ride != null && totalS > 0) {
-            "De pie ${duration(standingS)} · ${ride.standCount} veces"
-        } else {
-            "Sin acumulado de posición aún"
-        }
-        val bottomY = min(rect.bottom - 2f, barRect.bottom + detailSize * 1.15f)
-        c.drawText(summaryLine, rect.centerX(), bottomY, makeTextPaint(theme.quiet, detailSize, bold = false, condensed = true, align = Paint.Align.CENTER))
-    }
-
     fun drawMessage(c: Canvas, rect: RectF, message: String, theme: Theme, textPx: Float, color: Int = theme.quiet) {
         val baseSize = max(10f, textPx * 0.70f)
         val measureP = makeTextPaint(color, baseSize, bold = true, condensed = false, align = Paint.Align.CENTER)
@@ -450,15 +382,7 @@ object DynamicsPainter {
         return p.textSize * 1.45f
     }
 
-    fun renderField(
-        kind: FieldKind,
-        state: LiveState,
-        widthPx: Int,
-        heightPx: Int,
-        textPx: Float,
-        night: Boolean,
-        bottomMode: BottomMetricMode = BottomMetricMode.PCO,
-    ): Bitmap {
+    fun renderField(kind: FieldKind, state: LiveState, widthPx: Int, heightPx: Int, textPx: Float, night: Boolean): Bitmap {
         val w0 = max(40, widthPx)
         val h0 = max(30, heightPx)
         val s = min(1.0, sqrt(MAX_PIXELS.toDouble() / (w0.toDouble() * h0))).toFloat()
@@ -467,22 +391,13 @@ object DynamicsPainter {
         val theme = Theme(night)
         c.drawColor(theme.background)
         c.scale(s, s)
-        drawFieldContent(c, kind, state, w0.toFloat(), h0.toFloat(), textPx, theme, bottomMode)
+        drawFieldContent(c, kind, state, w0.toFloat(), h0.toFloat(), textPx, theme)
         return bmp
     }
 
-    fun drawFieldContent(
-        c: Canvas,
-        kind: FieldKind,
-        state: LiveState,
-        w: Float,
-        h: Float,
-        textPx: Float,
-        theme: Theme,
-        bottomMode: BottomMetricMode = BottomMetricMode.PCO,
-    ) {
+    fun drawFieldContent(c: Canvas, kind: FieldKind, state: LiveState, w: Float, h: Float, textPx: Float, theme: Theme) {
         val (titleText, shortTitle) = when (kind) {
-            FieldKind.FULL -> if (bottomMode == BottomMetricMode.PCO) "DINÁMICAS · PCO" to "DINÁMICAS · PCO" else "DINÁMICAS · POSICIÓN" to "DINÁMICAS · POS."
+            FieldKind.FULL -> "DINÁMICAS" to "DINÁMICAS"
             FieldKind.PHASE -> "FASE DE POTENCIA" to "FASE POT."
             FieldKind.PCO -> "PCO" to "PCO"
             FieldKind.POSITION -> "POSICIÓN" to "POSICIÓN"
@@ -506,7 +421,7 @@ object DynamicsPainter {
             FieldKind.PHASE -> drawCrankPair(c, area, data, theme, textPx)
             FieldKind.PCO -> drawPedalPair(c, area, data.pcoLeftMm?.toDouble(), data.pcoRightMm?.toDouble(), theme, textPx)
             FieldKind.POSITION -> drawPosition(c, area, state.now.position, state.ride, theme, textPx)
-            FieldKind.FULL -> drawFull(c, area, state, data, theme, textPx, bottomMode)
+            FieldKind.FULL -> drawFull(c, area, data, theme, textPx)
         }
     }
 
@@ -559,30 +474,19 @@ object DynamicsPainter {
         drawPedal(c, RectF(area.left + halfW + pad, area.top, area.right - pad, area.bottom), right, false, theme, textPx, histR)
     }
 
-    private fun drawFull(
-        c: Canvas,
-        area: RectF,
-        state: LiveState,
-        data: Snapshot,
-        theme: Theme,
-        textPx: Float,
-        bottomMode: BottomMetricMode,
-    ) {
+    private fun drawFull(c: Canvas, area: RectF, data: Snapshot, theme: Theme, textPx: Float) {
         val h = area.height()
         if (h < textPx * 4.5f) {
             drawCrankPair(c, area, data, theme, textPx, showAngles = false)
             return
         }
         val crankH = h * 0.58f
-        val bottomH = h * 0.36f
+        val pedalH = h * 0.36f
         val crankArea = RectF(area.left, area.top, area.right, area.top + crankH)
-        val bottomArea = RectF(area.left, crankArea.bottom + h * 0.02f, area.right, crankArea.bottom + h * 0.02f + bottomH)
+        val pedalArea = RectF(area.left, crankArea.bottom + h * 0.02f, area.right, crankArea.bottom + h * 0.02f + pedalH)
 
         drawCrankPair(c, crankArea, data, theme, textPx)
-        when (bottomMode) {
-            BottomMetricMode.PCO -> drawPedalPair(c, bottomArea, data.pcoLeftMm?.toDouble(), data.pcoRightMm?.toDouble(), theme, textPx * 0.85f)
-            BottomMetricMode.POSITION -> drawPositionCompact(c, bottomArea, state.now.position, state.ride, theme, textPx * 0.85f)
-        }
+        drawPedalPair(c, pedalArea, data.pcoLeftMm?.toDouble(), data.pcoRightMm?.toDouble(), theme, textPx * 0.85f)
     }
 
     /** Rango de PCO representado a cada lado del centro, en mm. */

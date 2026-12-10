@@ -13,7 +13,6 @@ import es.dinamicas.karoo.data.AntController
 import es.dinamicas.karoo.data.Prefs
 import es.dinamicas.karoo.data.RideStore
 import es.dinamicas.karoo.data.RideSummary
-import es.dinamicas.karoo.extension.FullBottomModeStore
 import es.dinamicas.karoo.render.DynamicsPainter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,10 +47,7 @@ class MainActivity : Activity() {
         buttons.addView(test, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addFull(buttons)
 
-        live = LiveFieldView(this).apply {
-            visibility = View.GONE
-            setOnClickListener { FullBottomModeStore.toggle() }
-        }
+        live = LiveFieldView(this).apply { visibility = View.GONE }
         root.addFull(live, dpi(380))
 
         root.addFull(sectionText("Actividades"))
@@ -90,16 +86,9 @@ class MainActivity : Activity() {
             live.visibility = View.VISIBLE
             AntController.acquire(this, HOLDER)
             liveJob = scope.launch {
-                launch {
-                    AntController.live.collect { st ->
-                        live.state = st
-                        if (st.status == AntLinkStatus.TRACKING) refreshStatus()
-                    }
-                }
-                launch {
-                    FullBottomModeStore.mode.collect {
-                        live.invalidate()
-                    }
+                AntController.live.collect { st ->
+                    live.state = st
+                    if (st.status == AntLinkStatus.TRACKING) refreshStatus()
                 }
             }
         } else {
