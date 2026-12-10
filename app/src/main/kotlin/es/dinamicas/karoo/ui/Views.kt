@@ -104,27 +104,44 @@ class LiveFieldView(context: Context) : View(context) {
         set(v) { field = v; invalidate() }
 
     private val diagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     override fun onDraw(canvas: Canvas) {
         val t = context.uiTheme()
+        val w = width.toFloat()
+        val h = height.toFloat()
         canvas.drawColor(t.background)
-        DynamicsPainter.drawFieldContent(canvas, FieldKind.FULL, state, width.toFloat(), height.toFloat(), context.bodyTextPx(), t)
 
-        val stLabel = when (state.status) {
-            AntLinkStatus.STARTING -> "ANT: iniciando"
-            AntLinkStatus.SEARCHING -> "ANT: buscando medidor"
-            AntLinkStatus.TRACKING -> "ANT: enganchado"
-            AntLinkStatus.NO_CHANNEL -> "ANT: sin canales libres"
-            AntLinkStatus.NO_ANT_SERVICE -> "ANT: sin servicio ANT+"
-            AntLinkStatus.STOPPED -> "ANT: parado"
+        val headerH = context.dp(36f)
+        if (h > headerH + context.dp(40f)) {
+            bgPaint.color = t.surface
+            canvas.drawRect(0f, 0f, w, headerH, bgPaint)
+            bgPaint.color = t.grid
+            canvas.drawLine(0f, headerH, w, headerH, bgPaint)
+
+            val stLabel = when (state.status) {
+                AntLinkStatus.STARTING -> "ANT: iniciando"
+                AntLinkStatus.SEARCHING -> "ANT: buscando medidor"
+                AntLinkStatus.TRACKING -> "ANT: enganchado"
+                AntLinkStatus.NO_CHANNEL -> "ANT: sin canales libres"
+                AntLinkStatus.NO_ANT_SERVICE -> "ANT: sin servicio ANT+"
+                AntLinkStatus.STOPPED -> "ANT: parado"
+            }
+            val n = state.now
+            val info1 = "$stLabel · ${n.powerW ?: "—"} W · ${n.cadenceRpm ?: "—"} rpm · din:${if (n.hasDynamics) "SI" else "NO"}"
+            val info2 = DynamicsHub.pageCountsSummary()
+            diagPaint.textSize = context.dp(11f)
+            diagPaint.color = t.quiet
+            canvas.drawText(info1, context.dp(8f), context.dp(14f), diagPaint)
+            canvas.drawText(info2, context.dp(8f), context.dp(28f), diagPaint)
+
+            canvas.save()
+            canvas.translate(0f, headerH)
+            DynamicsPainter.drawFieldContent(canvas, FieldKind.FULL, state, w, h - headerH, context.bodyTextPx(), t)
+            canvas.restore()
+        } else {
+            DynamicsPainter.drawFieldContent(canvas, FieldKind.FULL, state, w, h, context.bodyTextPx(), t)
         }
-        val n = state.now
-        val info1 = "$stLabel · ${n.powerW ?: "—"} W · ${n.cadenceRpm ?: "—"} rpm · din:${if (n.hasDynamics) "SI" else "NO"}"
-        val info2 = DynamicsHub.pageCountsSummary()
-        diagPaint.textSize = context.dp(11.5f)
-        diagPaint.color = t.quiet
-        canvas.drawText(info1, context.dp(8f), context.dp(15f), diagPaint)
-        canvas.drawText(info2, context.dp(8f), context.dp(29f), diagPaint)
     }
 }
 
@@ -175,32 +192,45 @@ class TimeSeriesView(context: Context) : View(context) {
         text.color = t.text
         text.typeface = Typeface.DEFAULT_BOLD
         canvas.drawText(title, 0f, text.textSize, text)
-        // Leyenda
-        var lx = text.measureText(title) + px
+
+        // Leyenda acotada al ancho disponible
+        var lx = text.measureText(title) + px * 0.8f
         text.typeface = Typeface.DEFAULT
         for (s in series) {
-            text.color = s.color
-            canvas.drawText(s.name, lx, text.textSize, text)
-            lx += text.measureText(s.name) + px * 0.6f
+            val wName = text.measureText(s.name)
+            if (lx + wName <= width) {
+                text.color = s.color
+                canvas.drawText(s.name, lx, text.textSize, text)
+            }
+            lx += wName + px * 0.6f
         }
+
         val top = text.textSize * 1.6f
         val stripH = if (positions != null) context.dp(8f) else 0f
         val bottom = height - text.textSize * 1.4f - stripH
-        val left = px * 2.2f
         val right = width.toFloat() - 4f
         if (bottom <= top) return
+
         val all = series.flatMap { s -> s.values.filter { !it.isNaN() } }
         if (all.isEmpty() && positions == null) {
             text.color = t.quiet
-            canvas.drawText("Sin datos", left, (top + bottom) / 2f, text)
+            canvas.drawText("Sin datos", 0f, (top + bottom) / 2f, text)
             return
         }
+
         var lo = yMin ?: (all.minOrNull() ?: 0f)
         var hi = yMax ?: (all.maxOrNull() ?: 1f)
         if (hi - lo < 1e-3f) { lo -= 1f; hi += 1f }
         val pad = (hi - lo) * 0.08f
         if (yMin == null) lo -= pad
         if (yMax == null) hi += pad
+
+        val sampleLabel = "${lo.toInt()}$unit"
+        val sampleLabelHi = "${hi.toInt()}$unit"
+        val maxLabelW = max(text.measureText(sampleLabel), text.measureText(sampleLabelHi))
+        val left = max(px * 2.2f, maxLabelW + context.dp(6f))
+        if (right <= left + 10f) return
+
         fun y(v: Float) = bottom - (v - lo) / (hi - lo) * (bottom - top)
 
         // Rejilla y etiquetas del eje Y
@@ -211,7 +241,7 @@ class TimeSeriesView(context: Context) : View(context) {
             val v = lo + (hi - lo) * k / 2f
             val yy = y(v)
             canvas.drawLine(left, yy, right, yy, fill)
-            canvas.drawText("${v.toInt()}$unit", left - 4f, yy + text.textSize * 0.35f, text)
+            canvas.drawText("${v.toInt()}$unit", left - context.dp(4f), yy + text.textSize * 0.35f, text)
         }
         text.textAlign = Paint.Align.LEFT
 
@@ -243,6 +273,7 @@ class TimeSeriesView(context: Context) : View(context) {
                 }
             }
         }
+
         // Eje X: duración
         text.color = t.quiet
         canvas.drawText("0:00", left, height - 4f, text)

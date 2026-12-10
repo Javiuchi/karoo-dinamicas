@@ -359,9 +359,16 @@ object DynamicsPainter {
         }
     }
 
-    private fun title(c: Canvas, text: String, w: Float, theme: Theme, textPx: Float): Float {
-        val p = makeTextPaint(theme.quiet, max(9f, textPx * 0.50f), bold = true, condensed = true, align = Paint.Align.LEFT)
-        c.drawText(text, w * 0.03f, p.textSize * 1.15f, p)
+    private fun title(c: Canvas, text: String, shortText: String, w: Float, theme: Theme, textPx: Float): Float {
+        val baseSize = max(9f, min(textPx * 0.50f, w * 0.085f))
+        val maxW = w * 0.94f
+        val fullPaint = makeTextPaint(theme.quiet, baseSize, bold = true, condensed = true, align = Paint.Align.LEFT)
+        val chosen = if (fullPaint.measureText(text) <= maxW) text else shortText
+        val p = makeTextPaint(theme.quiet, baseSize, bold = true, condensed = true, align = Paint.Align.LEFT)
+        while (p.measureText(chosen) > maxW && p.textSize > 8f) {
+            p.textSize *= 0.9f
+        }
+        c.drawText(chosen, w * 0.03f, p.textSize * 1.15f, p)
         return p.textSize * 1.45f
     }
 
@@ -379,13 +386,13 @@ object DynamicsPainter {
     }
 
     fun drawFieldContent(c: Canvas, kind: FieldKind, state: LiveState, w: Float, h: Float, textPx: Float, theme: Theme) {
-        val titleText = when (kind) {
-            FieldKind.FULL -> "DINÁMICAS"
-            FieldKind.PHASE -> "FASE DE POTENCIA"
-            FieldKind.PCO -> "PCO"
-            FieldKind.POSITION -> "POSICIÓN"
+        val (titleText, shortTitle) = when (kind) {
+            FieldKind.FULL -> "DINÁMICAS" to "DINÁMICAS"
+            FieldKind.PHASE -> "FASE DE POTENCIA" to "FASE POT."
+            FieldKind.PCO -> "PCO" to "PCO"
+            FieldKind.POSITION -> "POSICIÓN" to "POSICIÓN"
         }
-        val top = title(c, titleText, w, theme, textPx)
+        val top = title(c, titleText, shortTitle, w, theme, textPx)
         val area = RectF(0f, top, w, h)
         val msg = statusMessage(state.status)
         if (msg != null) {

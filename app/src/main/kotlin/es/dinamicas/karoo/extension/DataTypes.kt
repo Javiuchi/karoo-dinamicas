@@ -71,11 +71,11 @@ class GraphicDynamicsType(
         emitter.onNext(UpdateGraphicConfig(showHeader = false))
         val holder = "view-$typeId-${UUID.randomUUID()}"
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-        val density = context.resources.displayMetrics.scaledDensity
-        val textPx = config.textSize * density
-        val (w, h) = config.viewSize
 
         fun render(state: LiveState) {
+            val density = context.resources.displayMetrics.scaledDensity
+            val textPx = config.textSize * density
+            val (w, h) = config.viewSize
             val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
             runCatching {
                 val bmp = DynamicsPainter.renderField(kind, state, w, h, textPx, night)
