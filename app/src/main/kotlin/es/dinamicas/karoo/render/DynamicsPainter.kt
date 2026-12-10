@@ -24,12 +24,14 @@ import kotlin.math.sqrt
 /** Colores para día y noche con contraste limpio y lectura rápida en carretera. */
 class Theme(val night: Boolean) {
     val background = if (night) Color.BLACK else Color.WHITE
-    val surface = if (night) Color.rgb(18, 21, 26) else Color.rgb(245, 247, 250)
-    val text = if (night) Color.rgb(244, 246, 248) else Color.rgb(15, 18, 22)
-    val quiet = if (night) Color.rgb(162, 170, 182) else Color.rgb(82, 92, 104)
-    val grid = if (night) Color.rgb(72, 78, 90) else Color.rgb(192, 200, 210)
+    val surface = if (night) Color.rgb(20, 24, 30) else Color.rgb(242, 245, 248)
+    val text = if (night) Color.rgb(246, 248, 250) else Color.rgb(15, 18, 22)
+    val quiet = if (night) Color.rgb(168, 176, 188) else Color.rgb(78, 88, 100)
+    val grid = if (night) Color.rgb(78, 86, 98) else Color.rgb(186, 194, 204)
     val phase = if (night) Color.rgb(56, 212, 235) else Color.rgb(8, 136, 168)
     val peak = if (night) Color.rgb(255, 168, 52) else Color.rgb(224, 108, 12)
+    val pcoNeg = if (night) Color.rgb(74, 222, 128) else Color.rgb(21, 128, 61)
+    val pcoPos = if (night) Color.rgb(251, 146, 60) else Color.rgb(194, 65, 12)
     val standing = peak
     val seated = phase
     val warning = if (night) Color.rgb(255, 112, 112) else Color.rgb(185, 28, 28)
@@ -210,9 +212,10 @@ object DynamicsPainter {
 
     /**
      * Campo de fase de potencia:
-     * - Arriba del gráfico (en paralelo I y D): línea FP arriba y línea P debajo (instantáneos, destacados).
-     * - Centro: círculos I y D con margen de respiro respecto a los bordes y textos.
-     * - Debajo del gráfico (en paralelo I y D): línea media FP y línea media P (más pequeñas).
+     * - Arriba del gráfico (en paralelo I y D): línea FP y debajo línea P (instantáneos).
+     * - Centro: círculos I y D con distancia simétrica arriba y abajo.
+     * - Debajo del gráfico (en paralelo I y D): línea Med FP y debajo línea Med P,
+     *   con el mismo tamaño que los instantáneos y distancia simétrica al gráfico.
      */
     fun drawPhaseField(c: Canvas, area: RectF, state: LiveState, theme: Theme, textPx: Float) {
         val nowSnap = state.now
@@ -223,44 +226,36 @@ object DynamicsPainter {
         val topPppL = "P ${deg(nowSnap.pppLeft?.arc)}"
         val topPppR = "P ${deg(nowSnap.pppRight?.arc)}"
 
-        val botPpL = "Med ${deg(ride?.ppLeft?.arc)}"
-        val botPpR = "Med ${deg(ride?.ppRight?.arc)}"
+        val botPpL = "Med FP ${deg(ride?.ppLeft?.arc)}"
+        val botPpR = "Med FP ${deg(ride?.ppRight?.arc)}"
         val botPppL = "Med P ${deg(ride?.pppLeft?.arc)}"
         val botPppR = "Med P ${deg(ride?.pppRight?.arc)}"
 
         val halfW = area.width() / 2f
-        val colTextMaxW = max(24f, halfW * 0.90f)
+        val colTextMaxW = max(24f, halfW * 0.92f)
         val totalH = area.height()
 
         val measureP = makeTextPaint(theme.text, 10f, bold = true, condensed = false)
-        val maxNowW = listOf(topPpL, topPpR, topPppL, topPppR).maxOf { measureP.measureText(it) }
-        val maxAvgW = listOf(botPpL, botPpR, botPppL, botPppR).maxOf { measureP.measureText(it) }
+        val maxAllW = listOf(topPpL, topPpR, topPppL, topPppR, botPpL, botPpR, botPppL, botPppR)
+            .maxOf { measureP.measureText(it) }
 
-        val desiredNowSize = min(textPx * 0.88f, totalH * 0.088f)
-        val nowSize = if (maxNowW > 0f && desiredNowSize * (maxNowW / 10f) > colTextMaxW) {
-            max(12f, colTextMaxW * 10f / maxNowW)
+        val desiredSize = min(textPx * 0.84f, totalH * 0.084f)
+        val uniformSize = if (maxAllW > 0f && desiredSize * (maxAllW / 10f) > colTextMaxW) {
+            max(12f, colTextMaxW * 10f / maxAllW)
         } else {
-            max(12f, desiredNowSize)
+            max(12f, desiredSize)
         }
 
-        val desiredAvgSize = min(nowSize * 0.78f, totalH * 0.072f)
-        val avgSize = if (maxAvgW > 0f && desiredAvgSize * (maxAvgW / 10f) > colTextMaxW) {
-            max(10f, colTextMaxW * 10f / maxAvgW)
-        } else {
-            max(10f, desiredAvgSize)
-        }
+        val lineStep = uniformSize * 1.12f
+        val topGapFromTitle = max(6f, uniformSize * 0.32f)
+        val botMarginFromBottom = max(4f, uniformSize * 0.22f)
 
-        val topGapFromTitle = max(8f, nowSize * 0.42f)
-        val lineStepNow = nowSize * 1.12f
-        val lineStepAvg = avgSize * 1.12f
+        val topBlockH = topGapFromTitle + lineStep * 2f
+        val botBlockH = lineStep * 2f + botMarginFromBottom
 
-        val topBlockH = topGapFromTitle + lineStepNow * 2f
-        val botMarginFromBottom = max(10f, avgSize * 0.55f)
-        val botBlockH = lineStepAvg * 2f + botMarginFromBottom
-
-        val crankMarginV = max(6f, min(nowSize * 0.35f, totalH * 0.03f))
-        val graphTop = area.top + topBlockH + crankMarginV
-        val graphBottom = area.bottom - botBlockH - crankMarginV
+        val gapBetweenTextAndCrank = max(6f, uniformSize * 0.42f)
+        val graphTop = area.top + topBlockH + gapBetweenTextAndCrank
+        val graphBottom = area.bottom - botBlockH - gapBetweenTextAndCrank
         val availH = graphBottom - graphTop
 
         if (availH < 24f) {
@@ -268,37 +263,35 @@ object DynamicsPainter {
             return
         }
 
-        val yTop1 = area.top + topGapFromTitle + nowSize * 0.92f
-        val yTop2 = yTop1 + lineStepNow
+        val yTop1 = area.top + topGapFromTitle + uniformSize * 0.92f
+        val yTop2 = yTop1 + lineStep
 
-        val yBot1 = area.bottom - botMarginFromBottom - avgSize * 1.12f
         val yBot2 = area.bottom - botMarginFromBottom
+        val yBot1 = yBot2 - lineStep
 
-        // Radio contenido con margen lateral y vertical para que no se pegue a los extremos del recuadro
-        val r = max(10f, min(halfW * 0.36f, availH * 0.42f))
-        val cy = graphTop + r + crankMarginV * 0.5f
+        val r = max(10f, min(halfW * 0.36f, availH * 0.44f))
+        val cy = (graphTop + graphBottom) * 0.5f
 
         val cxL = area.left + halfW * 0.5f
         val cxR = area.left + halfW * 1.5f
 
-        c.drawText(topPpL, cxL, yTop1, makeTextPaint(theme.phase, nowSize, bold = true, condensed = false))
-        c.drawText(topPpR, cxR, yTop1, makeTextPaint(theme.phase, nowSize, bold = true, condensed = false))
-        c.drawText(topPppL, cxL, yTop2, makeTextPaint(theme.peak, nowSize, bold = true, condensed = false))
-        c.drawText(topPppR, cxR, yTop2, makeTextPaint(theme.peak, nowSize, bold = true, condensed = false))
+        c.drawText(topPpL, cxL, yTop1, makeTextPaint(theme.phase, uniformSize, bold = true, condensed = false))
+        c.drawText(topPpR, cxR, yTop1, makeTextPaint(theme.phase, uniformSize, bold = true, condensed = false))
+        c.drawText(topPppL, cxL, yTop2, makeTextPaint(theme.peak, uniformSize, bold = true, condensed = false))
+        c.drawText(topPppR, cxR, yTop2, makeTextPaint(theme.peak, uniformSize, bold = true, condensed = false))
 
         drawSingleCrankSlot(c, area.left, graphTop, halfW, availH, cxL, cy, r, nowSnap.ppLeft, nowSnap.pppLeft, "I", theme, textPx, showAngles = false)
         drawSingleCrankSlot(c, area.left + halfW, graphTop, halfW, availH, cxR, cy, r, nowSnap.ppRight, nowSnap.pppRight, "D", theme, textPx, showAngles = false)
 
-        c.drawText(botPpL, cxL, yBot1, makeTextPaint(theme.quiet, avgSize, bold = true, condensed = false))
-        c.drawText(botPpR, cxR, yBot1, makeTextPaint(theme.quiet, avgSize, bold = true, condensed = false))
-        c.drawText(botPppL, cxL, yBot2, makeTextPaint(theme.quiet, avgSize, bold = true, condensed = false))
-        c.drawText(botPppR, cxR, yBot2, makeTextPaint(theme.quiet, avgSize, bold = true, condensed = false))
+        c.drawText(botPpL, cxL, yBot1, makeTextPaint(theme.quiet, uniformSize, bold = true, condensed = false))
+        c.drawText(botPpR, cxR, yBot1, makeTextPaint(theme.quiet, uniformSize, bold = true, condensed = false))
+        c.drawText(botPppL, cxL, yBot2, makeTextPaint(theme.quiet, uniformSize, bold = true, condensed = false))
+        c.drawText(botPppR, cxR, yBot2, makeTextPaint(theme.quiet, uniformSize, bold = true, condensed = false))
     }
 
     /**
      * Plataforma del pedal vista desde arriba con el punto de apoyo (PCO) instantáneo.
-     * Valores instantáneos algo más compactos para dar mayor protagonismo al gráfico del pedal,
-     * y valor medio de sesión debajo con menor tamaño.
+     * Caja amplia para evitar compresión y dar más presencia gráfica al apoyo sobre el pedal.
      */
     fun drawPedal(
         c: Canvas,
@@ -312,13 +305,13 @@ object DynamicsPainter {
         avgMm: Double? = null,
     ) {
         val showDualLines = avgMm != null
-        val colW = max(24f, rect.width() * 0.94f)
+        val colW = max(24f, rect.width() * 0.96f)
         val nowStr = mmText(pcoMm)
         val avgStr = avgMm?.let { "Med ${mmText(it)}" } ?: ""
         val h = rect.height()
 
         val labelSize = fitTextSize(
-            desiredPx = min(textPx * 0.60f, h * 0.14f),
+            desiredPx = min(textPx * 0.58f, h * 0.135f),
             minPx = 10f,
             text = "EXT",
             maxWidth = colW * 0.34f,
@@ -326,7 +319,7 @@ object DynamicsPainter {
             condensed = false,
         )
         val valueBaseSize = fitTextSize(
-            desiredPx = if (showDualLines) min(textPx * 0.80f, h * 0.19f) else min(textPx * 0.84f, h * 0.24f),
+            desiredPx = if (showDualLines) min(textPx * 0.78f, h * 0.18f) else min(textPx * 0.84f, h * 0.24f),
             minPx = 12f,
             text = nowStr,
             maxWidth = colW,
@@ -335,7 +328,7 @@ object DynamicsPainter {
         )
         val avgSize = if (showDualLines) {
             fitTextSize(
-                desiredPx = min(valueBaseSize * 0.76f, h * 0.15f),
+                desiredPx = min(valueBaseSize * 0.78f, h * 0.145f),
                 minPx = 11f,
                 text = avgStr,
                 maxWidth = colW,
@@ -344,28 +337,28 @@ object DynamicsPainter {
             )
         } else 0f
 
-        val topLabelY = rect.top + labelSize * 0.95f
-        val bodyTop = topLabelY + labelSize * 0.25f
+        val topLabelY = rect.top + labelSize * 0.94f
+        val bodyTop = topLabelY + labelSize * 0.24f
 
-        val bottomY = rect.bottom - 2f
-        val avgY = if (showDualLines) bottomY - avgSize * 0.12f else 0f
+        val bottomY = rect.bottom - 1f
+        val avgY = if (showDualLines) bottomY - avgSize * 0.08f else 0f
         val nowY = if (showDualLines) {
-            avgY - avgSize * 1.15f
+            avgY - avgSize * 1.12f
         } else {
-            bottomY - valueBaseSize * 0.12f
+            bottomY - valueBaseSize * 0.08f
         }
-        val gapAboveNow = max(5f, valueBaseSize * 0.22f)
-        val bodyBottom = nowY - valueBaseSize * 0.92f - gapAboveNow
+        val gapAboveNow = max(4f, valueBaseSize * 0.18f)
+        val bodyBottom = nowY - valueBaseSize * 0.90f - gapAboveNow
 
         val body = RectF(
-            rect.left + rect.width() * 0.04f,
+            rect.left + rect.width() * 0.015f,
             bodyTop,
-            rect.right - rect.width() * 0.04f,
-            max(bodyTop + 20f, bodyBottom),
+            rect.right - rect.width() * 0.015f,
+            max(bodyTop + 22f, bodyBottom),
         )
         if (body.height() < 8f || body.width() < 24f) return
 
-        val radius = min(body.height(), body.width()) * 0.24f
+        val radius = min(body.height(), body.width()) * 0.22f
         c.drawRoundRect(body, radius, radius, makeFillPaint(theme.surface))
         c.drawRoundRect(
             body,
@@ -416,7 +409,7 @@ object DynamicsPainter {
         if (hist != null) {
             val maxBin = hist.maxOrNull()?.takeIf { it > 0 }
             if (maxBin != null) {
-                val barPaint = makeFillPaint(theme.phase, alpha = 105)
+                val barPaint = makeFillPaint(theme.pcoNeg, alpha = 115)
                 val bw = max(1.5f, scale * 0.85f)
                 for (i in hist.indices) {
                     val count = hist[i]
@@ -437,8 +430,13 @@ object DynamicsPainter {
 
         if (pcoMm != null) {
             val x = xFor(pcoMm)
-            val rDot = max(6f, min(body.height() * 0.30f, 12f))
-            c.drawCircle(x, body.centerY(), rDot, makeFillPaint(theme.peak))
+            val rDot = max(6.5f, min(body.height() * 0.30f, 12f))
+            val dotColor = when {
+                pcoMm > 0.0 -> theme.pcoPos
+                pcoMm < 0.0 -> theme.pcoNeg
+                else -> theme.text
+            }
+            c.drawCircle(x, body.centerY(), rDot, makeFillPaint(dotColor))
             c.drawCircle(
                 x,
                 body.centerY(),
@@ -449,8 +447,8 @@ object DynamicsPainter {
 
         val valueColor = when {
             pcoMm == null -> theme.quiet
-            pcoMm > 0.0 -> theme.peak
-            pcoMm < 0.0 -> theme.phase
+            pcoMm > 0.0 -> theme.pcoPos
+            pcoMm < 0.0 -> theme.pcoNeg
             else -> theme.text
         }
         c.drawText(
@@ -532,7 +530,7 @@ object DynamicsPainter {
             p.textSize *= 0.92f
         }
         c.drawText(chosen, w * 0.03f, p.textSize * 1.15f, p)
-        return p.textSize * 1.38f
+        return p.textSize * 1.35f
     }
 
     fun renderField(kind: FieldKind, state: LiveState, widthPx: Int, heightPx: Int, textPx: Float, night: Boolean): Bitmap {
@@ -633,7 +631,7 @@ object DynamicsPainter {
         avgRight: Double? = null,
     ) {
         val halfW = area.width() / 2f
-        val pad = halfW * 0.04f
+        val pad = halfW * 0.025f
         drawPedal(c, RectF(area.left + pad, area.top, area.left + halfW - pad, area.bottom), left, true, theme, textPx, histL, avgMm = avgLeft)
         drawPedal(c, RectF(area.left + halfW + pad, area.top, area.right - pad, area.bottom), right, false, theme, textPx, histR, avgMm = avgRight)
     }
