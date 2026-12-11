@@ -1,4 +1,4 @@
-// v2.6 - layout fase de potencia con línea divisoria y círculos adaptativos
+// v2.7 - layout posición compacto con ciclista junto al título y "veces" explícito
 package es.dinamicas.karoo.render
 
 import android.graphics.Bitmap
@@ -841,7 +841,7 @@ object DynamicsPainter {
         val frontX = iconRect.right - w * 0.22f - wheelR * 0.3f
         val wheelCy = baseY - wheelR
 
-        val strokeW = max(1.6f, min(w, h) * 0.055f)
+        val strokeW = max(1.5f, min(w, h) * 0.055f)
         val wheelPaint = makeStrokePaint(gridColor, strokeW * 0.85f)
         val bikePaint = makeStrokePaint(color, strokeW)
         val riderPaint = makeStrokePaint(color, strokeW * 1.15f)
@@ -889,7 +889,7 @@ object DynamicsPainter {
         val hipY = if (standing) seatPostTopY - h * 0.14f else seatPostTopY - h * 0.05f
         val shoulderX = if (standing) headTubeTopX - w * 0.03f else headTubeTopX - w * 0.07f
         val shoulderY = if (standing) headTubeTopY - h * 0.20f else headTubeTopY - h * 0.17f
-        val headR = max(2.6f, min(w, h) * 0.085f)
+        val headR = max(2.4f, min(w, h) * 0.085f)
         val headX = shoulderX + w * 0.04f
         val headY = shoulderY - headR * 1.25f
         val handX = headTubeTopX + w * 0.04f
@@ -942,27 +942,28 @@ object DynamicsPainter {
         val contentW = max(24f, rect.width() - padX * 2f)
         val h = rect.height()
 
-        // Cabecera superior: silueta de ciclista de carretera + postura actual
-        val headerH = max(24f, min(h * 0.30f, textPx * 1.45f))
-        val iconW = min(contentW * 0.28f, headerH * 1.35f)
-        val wordMaxW = max(24f, contentW - iconW - 6f)
+        // Palabra de postura compacta (la bici va arriba a la derecha del título POSICIÓN)
         val postureSize = fitTextSize(
-            desiredPx = min(headerH * 0.78f, max(15f, textPx * 0.92f)),
-            minPx = 13f,
+            desiredPx = min(h * 0.20f, max(13f, textPx * 0.68f)),
+            minPx = 11.5f,
             text = postureWord,
-            maxWidth = wordMaxW,
+            maxWidth = contentW,
             bold = true,
             condensed = false,
         )
+        val postureRowH = postureSize * 1.05f
 
         // Barra única de reparto acumulado (Sentado vs. De pie)
-        val barH = if (hasSessionData) max(10f, min(18f, h * 0.105f)) else 0f
-        val barGapTop = max(4f, h * 0.025f)
-        val barGapBot = if (hasSessionData) max(6f, h * 0.035f) else 0f
+        val barH = if (hasSessionData) max(8f, min(14f, h * 0.095f)) else 0f
+        val barGapTop = max(3f, h * 0.02f)
+        val barGapBot = if (hasSessionData) max(4f, h * 0.03f) else 0f
 
-        // Bloque inferior de métricas con unidades explícitas y mayor legibilidad
-        val metricsAreaH = max(0f, h - (headerH + barGapTop + barH + barGapBot + max(4f, h * 0.02f)))
-        val colW = (contentW - max(8f, contentW * 0.04f)) * 0.5f
+        // Bloque inferior de métricas adaptado a cajas de 3 o 4 filas sin perder la línea inferior
+        val topPad = max(2f, h * 0.015f)
+        val botPad = max(3f, h * 0.02f)
+        val metricsAreaH = max(28f, h - (topPad + postureRowH + barGapTop + barH + barGapBot + botPad))
+        val colGap = max(6f, contentW * 0.03f)
+        val colW = (contentW - colGap) * 0.5f
 
         val seatedTimeStr = if (hasSessionData) readableDuration(seatedSec) else "—"
         val standingTimeStr = if (hasSessionData) readableDuration(standingSec) else "—"
@@ -971,59 +972,53 @@ object DynamicsPainter {
         } else {
             "Sin datos"
         }
+        val standCount = ride?.standCount ?: 0
+        val vecesWord = if (standCount == 1) "vez" else "veces"
         val standingSubStr = if (hasSessionData) {
-            String.format(Locale.US, "%.0f%% · %d×", standingPct, ride?.standCount ?: 0)
+            String.format(Locale.US, "%.0f%% · %d %s", standingPct, standCount, vecesWord)
         } else {
-            "0×"
+            "0 veces"
         }
 
         val colTitleSize = fitTextSize(
-            desiredPx = min(metricsAreaH * 0.24f, max(12f, textPx * 0.62f)),
-            minPx = 11f,
+            desiredPx = min(metricsAreaH * 0.25f, max(10.5f, textPx * 0.54f)),
+            minPx = 9.5f,
             text = "SENTADO",
             maxWidth = colW * 0.96f,
             bold = true,
             condensed = false,
         )
         val timeValueSize = fitTextSize(
-            desiredPx = min(metricsAreaH * 0.42f, max(15f, textPx * 0.95f)),
-            minPx = 13f,
+            desiredPx = min(metricsAreaH * 0.39f, max(13f, textPx * 0.82f)),
+            minPx = 11f,
             text = "52m 10s",
             maxWidth = colW * 0.96f,
             bold = true,
             condensed = false,
         )
         val subMetricSize = fitTextSize(
-            desiredPx = min(metricsAreaH * 0.26f, max(12f, textPx * 0.66f)),
-            minPx = 11f,
-            text = "91% · 12×",
-            maxWidth = colW * 0.96f,
+            desiredPx = min(metricsAreaH * 0.24f, max(10.5f, textPx * 0.54f)),
+            minPx = 9f,
+            text = standingSubStr,
+            maxWidth = colW * 0.98f,
             bold = true,
-            condensed = false,
+            condensed = true,
         )
 
         c.save()
         c.clipRect(rect)
 
-        var cursorY = rect.top + max(3f, h * 0.02f)
+        var cursorY = rect.top + topPad
 
-        // 1. Silueta de ciclista + palabra de postura actual
-        val headerRect = RectF(rect.left + padX, cursorY, rect.right - padX, cursorY + headerH)
-        val groupW = iconW + 6f + wordMaxW
-        val groupLeft = headerRect.centerX() - groupW * 0.5f
-        val iconRect = RectF(groupLeft, headerRect.top, groupLeft + iconW, headerRect.bottom)
-        drawRoadCyclistIcon(c, iconRect, standing = standing, color = postureColor, gridColor = theme.grid)
-
-        val wordCenterX = iconRect.right + 6f + wordMaxW * 0.5f
-        val wordY = headerRect.centerY() + postureSize * 0.35f
+        // 1. Postura actual centrada y más compacta
+        val wordY = cursorY + postureSize * 0.88f
         c.drawText(
             postureWord,
-            wordCenterX,
+            rect.centerX(),
             wordY,
             makeTextPaint(postureColor, postureSize, bold = true, condensed = false, align = Paint.Align.CENTER),
         )
-
-        cursorY = headerRect.bottom + barGapTop
+        cursorY += postureRowH + barGapTop
 
         // 2. Barra única de proporción acumulada (Sentado en theme.seated / De pie en theme.standing)
         if (hasSessionData && barH > 0f) {
@@ -1059,15 +1054,18 @@ object DynamicsPainter {
             cursorY = barRect.bottom + barGapBot
         }
 
-        // 3. Columnas Sentado / De pie con tiempo legible (h/m/s), porcentaje y cambios
+        // 3. Columnas Sentado / De pie distribuidas dinámicamente en el alto restante para que nada se pierda
         val leftCenterX = rect.left + padX + colW * 0.5f
         val rightCenterX = rect.right - padX - colW * 0.5f
-        val colGap = max(8f, contentW * 0.04f)
         val sepX = leftCenterX + colW * 0.5f + colGap * 0.5f
 
-        val rowTitleY = cursorY + colTitleSize * 0.90f
-        val rowTimeY = rowTitleY + max(3f, colTitleSize * 0.28f) + timeValueSize * 0.92f
-        val rowSubY = rowTimeY + max(2f, timeValueSize * 0.22f) + subMetricSize * 0.92f
+        val availMetricsH = max(24f, rect.bottom - botPad - cursorY)
+        val rawBlockH = colTitleSize + timeValueSize + subMetricSize
+        val interGap = max(1.5f, (availMetricsH - rawBlockH) * 0.35f)
+
+        val rowTitleY = cursorY + colTitleSize * 0.88f
+        val rowTimeY = rowTitleY + interGap + timeValueSize * 0.90f
+        val rowSubY = min(rect.bottom - botPad, rowTimeY + interGap + subMetricSize * 0.90f)
 
         c.drawText(
             "SENTADO",
@@ -1082,43 +1080,39 @@ object DynamicsPainter {
             makeTextPaint(theme.standing, colTitleSize, bold = true, condensed = false, align = Paint.Align.CENTER),
         )
 
-        if (rowTimeY - timeValueSize * 0.8f < rect.bottom - 2f) {
-            c.drawLine(
-                sepX,
-                rowTitleY - colTitleSize * 0.75f,
-                sepX,
-                min(rect.bottom - 4f, rowSubY + subMetricSize * 0.2f),
-                makeStrokePaint(theme.grid, 1.1f).apply { alpha = 150 },
-            )
+        c.drawLine(
+            sepX,
+            rowTitleY - colTitleSize * 0.72f,
+            sepX,
+            min(rect.bottom - botPad, rowSubY + subMetricSize * 0.15f),
+            makeStrokePaint(theme.grid, 1.1f).apply { alpha = 150 },
+        )
 
-            c.drawText(
-                seatedTimeStr,
-                leftCenterX,
-                rowTimeY,
-                makeTextPaint(theme.text, timeValueSize, bold = true, condensed = false, align = Paint.Align.CENTER),
-            )
-            c.drawText(
-                standingTimeStr,
-                rightCenterX,
-                rowTimeY,
-                makeTextPaint(theme.text, timeValueSize, bold = true, condensed = false, align = Paint.Align.CENTER),
-            )
-        }
+        c.drawText(
+            seatedTimeStr,
+            leftCenterX,
+            rowTimeY,
+            makeTextPaint(theme.text, timeValueSize, bold = true, condensed = false, align = Paint.Align.CENTER),
+        )
+        c.drawText(
+            standingTimeStr,
+            rightCenterX,
+            rowTimeY,
+            makeTextPaint(theme.text, timeValueSize, bold = true, condensed = false, align = Paint.Align.CENTER),
+        )
 
-        if (rowSubY < rect.bottom - 1f) {
-            c.drawText(
-                seatedSubStr,
-                leftCenterX,
-                rowSubY,
-                makeTextPaint(theme.quiet, subMetricSize, bold = true, condensed = false, align = Paint.Align.CENTER),
-            )
-            c.drawText(
-                standingSubStr,
-                rightCenterX,
-                rowSubY,
-                makeTextPaint(theme.quiet, subMetricSize, bold = true, condensed = false, align = Paint.Align.CENTER),
-            )
-        }
+        c.drawText(
+            seatedSubStr,
+            leftCenterX,
+            rowSubY,
+            makeTextPaint(theme.quiet, subMetricSize, bold = true, condensed = true, align = Paint.Align.CENTER),
+        )
+        c.drawText(
+            standingSubStr,
+            rightCenterX,
+            rowSubY,
+            makeTextPaint(theme.quiet, subMetricSize, bold = true, condensed = true, align = Paint.Align.CENTER),
+        )
 
         c.restore()
     }
@@ -1229,6 +1223,24 @@ object DynamicsPainter {
             FieldKind.POSITION -> "POSICIÓN" to "POSICIÓN"
         }
         val top = title(c, titleText, shortTitle, w, theme, textPx)
+        if (kind == FieldKind.POSITION) {
+            val pos = state.now.position
+            val standing = pos?.isStanding == true
+            val iconColor = when {
+                pos == null -> theme.quiet
+                standing -> theme.standing
+                else -> theme.seated
+            }
+            val iconH = max(14f, top * 0.98f)
+            val iconW = min(w * 0.28f, iconH * 1.45f)
+            val iconRect = RectF(
+                w * 0.97f - iconW,
+                max(1f, (top - iconH) * 0.5f),
+                w * 0.97f,
+                max(1f, (top - iconH) * 0.5f) + iconH,
+            )
+            drawRoadCyclistIcon(c, iconRect, standing = standing, color = iconColor, gridColor = theme.grid)
+        }
         val area = RectF(0f, top, w, h)
         val msg = statusMessage(state.status)
         if (msg != null) {

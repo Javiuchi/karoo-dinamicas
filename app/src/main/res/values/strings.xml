@@ -5,28 +5,29 @@
     <string name="extension_name">Dinámicas v2</string>
 
     <string name="dt_dinamicas">Dinámicas (completo)</string>
-    <string name="dt_dinamicas_desc">Fase de potencia, PCO y posición de las dos piernas</string>
+    <string name="dt_dinamicas_desc">Fase de potencia y PCO de ambas piernas (rec.: caja grande, 5-6 filas)</string>
     <string name="dt_fase">Fase de potencia</string>
-    <string name="dt_fase_desc">Arcos de fase de potencia y pico, izquierda y derecha</string>
+    <string name="dt_fase_desc">Arcos de fase de potencia y pico, izq. y der. (rec.: caja grande, 4-6 filas)</string>
     <string name="dt_pco">PCO</string>
-    <string name="dt_pco_desc">Desplazamiento del centro de la plataforma de cada pedal</string>
+    <string name="dt_pco_desc">Desplazamiento del centro de cada pedal (rec.: ancho completo, 2-3 filas)</string>
     <string name="dt_posicion">Sentado / de pie</string>
-    <string name="dt_posicion_desc">Posición actual, tiempo y veces de pie</string>
+    <string name="dt_posicion_desc">Postura actual, barra y tiempos acumulados (rec.: ancho completo, 3-4 filas)</string>
 
     <string name="dt_fp_izq">FP izq. (°)</string>
-    <string name="dt_fp_izq_desc">Amplitud de la fase de potencia izquierda, media 3 s</string>
+    <string name="dt_fp_izq_desc">Amplitud de fase de potencia izquierda, media 3 s (rec.: cualquier caja)</string>
     <string name="dt_fp_der">FP der. (°)</string>
-    <string name="dt_fp_der_desc">Amplitud de la fase de potencia derecha, media 3 s</string>
+    <string name="dt_fp_der_desc">Amplitud de fase de potencia derecha, media 3 s (rec.: cualquier caja)</string>
     <string name="dt_fpp_izq">FP pico izq. (°)</string>
-    <string name="dt_fpp_izq_desc">Amplitud de la fase de potencia máxima izquierda, media 3 s</string>
+    <string name="dt_fpp_izq_desc">Amplitud de fase de potencia máxima izquierda, media 3 s (rec.: cualquier caja)</string>
     <string name="dt_fpp_der">FP pico der. (°)</string>
-    <string name="dt_fpp_der_desc">Amplitud de la fase de potencia máxima derecha, media 3 s</string>
+    <string name="dt_fpp_der_desc">Amplitud de fase de potencia máxima derecha, media 3 s (rec.: cualquier caja)</string>
     <string name="dt_pco_izq">PCO izq. (mm)</string>
-    <string name="dt_pco_izq_desc">Desplazamiento del centro de la plataforma izquierdo, media 3 s</string>
+    <string name="dt_pco_izq_desc">Desplazamiento del centro del pedal izquierdo, media 3 s (rec.: cualquier caja)</string>
     <string name="dt_pco_der">PCO der. (mm)</string>
-    <string name="dt_pco_der_desc">Desplazamiento del centro de la plataforma derecho, media 3 s</string>
+    <string name="dt_pco_der_desc">Desplazamiento del centro del pedal derecho, media 3 s (rec.: cualquier caja)</string>
     <string name="dt_pct_pie">% de pie</string>
-    <string name="dt_pct_pie_desc">Porcentaje del tiempo de pedaleo de pie en la actividad</string>
+    <string name="dt_pct_pie_desc">Porcentaje del tiempo de pedaleo de pie en la actividad (rec.: cualquier caja)</string>
     <string name="dt_veces_pie">Veces de pie</string>
-    <string name="dt_veces_pie_desc">Número de veces que te has puesto de pie en la actividad</string>
+    <string name="dt_veces_pie_desc">Número de veces que te has puesto de pie en la actividad (rec.: cualquier caja)</string>
 </resources>
+```[cite: 9]
