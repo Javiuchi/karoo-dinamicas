@@ -400,13 +400,13 @@ object DynamicsPainter {
                 for (i in lines.indices) {
                     val line = lines[i]
                     val sz = if (line.isSubRange) subSz else mainSz
-                    total += if (i == 0) sz * 0.88f else sz * (if (line.isSubRange) 0.98f else 1.14f)
+                    total += if (i == 0) sz * 0.88f else sz * (if (line.isSubRange) 0.95f else 1.09f)
                 }
                 return total
             }
 
-            val compactTopGap = if (topLines.isNotEmpty()) max(4f, compactNowMain * 0.22f) else max(4f, textPx * 0.15f)
-            val compactBotPad = if (botLines.isNotEmpty()) max(6f, compactAvgMain * 0.35f) else max(4f, textPx * 0.15f)
+            val compactTopGap = if (topLines.isNotEmpty()) max(8f, compactNowMain * 0.42f) else max(4f, textPx * 0.15f)
+            val compactBotPad = if (botLines.isNotEmpty()) max(12f, compactAvgMain * 0.68f) else max(4f, textPx * 0.15f)
             val compactTopH = compactLinesHeight(topLines, compactNowMain, compactNowSub)
             val compactBotH = compactLinesHeight(botLines, compactAvgMain, compactAvgSub)
 
@@ -417,7 +417,7 @@ object DynamicsPainter {
 
             val hasBothBlocks = topLines.isNotEmpty() && botLines.isNotEmpty()
             if (hasBothBlocks) {
-                val minDividerPad = max(5f, compactNowSub * 0.36f)
+                val minDividerPad = max(4f, compactNowSub * 0.30f)
                 val midY = ((topBlockBottom + botBlockTop) * 0.5f).coerceIn(
                     topBlockBottom + minDividerPad,
                     botBlockTop - minDividerPad,
@@ -442,8 +442,8 @@ object DynamicsPainter {
                     mainSz = compactNowMain,
                     subSz = compactNowSub,
                     firstLineFactor = 0.88f,
-                    subGapFactor = 0.98f,
-                    mainGapFactor = 1.14f,
+                    subGapFactor = 0.95f,
+                    mainGapFactor = 1.09f,
                 )
             }
             if (botLines.isNotEmpty()) {
@@ -453,8 +453,8 @@ object DynamicsPainter {
                     mainSz = compactAvgMain,
                     subSz = compactAvgSub,
                     firstLineFactor = 0.88f,
-                    subGapFactor = 0.98f,
-                    mainGapFactor = 1.14f,
+                    subGapFactor = 0.95f,
+                    mainGapFactor = 1.09f,
                 )
             }
             return
