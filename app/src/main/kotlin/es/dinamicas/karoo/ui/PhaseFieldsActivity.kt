@@ -50,7 +50,7 @@ class PhaseFieldsActivity : Activity() {
         root.addFull(
             optionBlock(
                 label = "Rango angular de FP instantánea",
-                help = "Muestra entre paréntesis el ángulo de inicio y fin (ej. 359°–199°) del arco de FP instantáneo.",
+                help = "Muestra el ángulo de inicio y fin (ej. 359°–199°) del arco de FP instantáneo.",
                 initial = prefs.showNowPpRange,
                 onChanged = { prefs.showNowPpRange = it },
             ),
@@ -68,7 +68,7 @@ class PhaseFieldsActivity : Activity() {
         root.addFull(
             optionBlock(
                 label = "Rango angular de media FP",
-                help = "Muestra entre paréntesis el ángulo medio de inicio y fin acumulado durante la sesión para FP.",
+                help = "Muestra el ángulo medio de inicio y fin acumulado durante la sesión para FP.",
                 initial = prefs.showAvgPpRange,
                 onChanged = { prefs.showAvgPpRange = it },
             ),
@@ -87,7 +87,7 @@ class PhaseFieldsActivity : Activity() {
         root.addFull(
             optionBlock(
                 label = "Rango angular de pico P instantáneo",
-                help = "Muestra entre paréntesis el ángulo de inicio y fin del pico de potencia instantáneo.",
+                help = "Muestra el ángulo de inicio y fin del pico de potencia instantáneo.",
                 initial = prefs.showNowPppRange,
                 onChanged = { prefs.showNowPppRange = it },
             ),
@@ -105,7 +105,7 @@ class PhaseFieldsActivity : Activity() {
         root.addFull(
             optionBlock(
                 label = "Rango angular de media pico P",
-                help = "Muestra entre paréntesis el ángulo medio de inicio y fin acumulado del pico de potencia.",
+                help = "Muestra el ángulo medio de inicio y fin acumulado del pico de potencia.",
                 initial = prefs.showAvgPppRange,
                 onChanged = { prefs.showAvgPppRange = it },
             ),

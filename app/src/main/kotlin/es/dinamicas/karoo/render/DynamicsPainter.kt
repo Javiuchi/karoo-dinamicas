@@ -806,6 +806,7 @@ object DynamicsPainter {
     }
 
     fun drawPosition(c: Canvas, rect: RectF, position: RiderPosition?, ride: SegmentSummary?, theme: Theme, textPx: Float) {
+        if (rect.width() <= 8f || rect.height() <= 8f) return
         val standing = position?.isStanding == true
         val bigColor = when {
             position == null -> theme.quiet
@@ -817,22 +818,125 @@ object DynamicsPainter {
             RiderPosition.SEATED, RiderPosition.TRANSITION_TO_SEATED -> "SENTADO"
             RiderPosition.STANDING, RiderPosition.TRANSITION_TO_STANDING -> "DE PIE"
         }
-        val bigSize = max(16f, textPx * 1.25f)
+
+        val totalSec = ((ride?.seatedS ?: 0) + (ride?.standingS ?: 0)).coerceAtLeast(0)
+        val hasSessionData = ride != null && totalSec > 0
         val lines = mutableListOf<String>()
-        if (ride != null && ride.seatedS + ride.standingS > 0) {
-            lines += "De pie ${duration(ride.standingS)} · ${ride.standCount} veces"
+        if (hasSessionData) {
+            lines += "De pie ${duration(ride!!.standingS)} · ${ride.standCount} veces"
             ride.standingPct?.let { lines += String.format(Locale.US, "%.0f %% del tiempo", it) }
         }
-        val smallSize = max(12f, textPx * 0.72f)
-        val total = bigSize + lines.size * smallSize * 1.25f
-        var y = rect.centerY() - total / 2f + bigSize * 0.85f
 
+        val maxW = max(24f, rect.width() * 0.88f)
+        val hasStats = lines.isNotEmpty()
+        val hasBars = hasSessionData || position != null
+
+        val bigCapByH = when {
+            hasStats && hasBars -> rect.height() * 0.27f
+            hasStats || hasBars -> rect.height() * 0.34f
+            else -> rect.height() * 0.50f
+        }
+        val desiredBig = min(bigCapByH, max(13f, min(textPx * 0.86f, rect.width() * 0.15f)))
+        val bigSize = fitTextSize(
+            desiredPx = desiredBig,
+            minPx = 12f,
+            text = word,
+            maxWidth = maxW,
+            bold = true,
+            condensed = false,
+        )
+
+        val smallSize = if (hasStats) {
+            val smallCapByH = rect.height() * 0.125f
+            val desiredSmall = min(smallCapByH, max(10f, min(textPx * 0.54f, rect.width() * 0.085f)))
+            lines.minOf { line ->
+                fitTextSize(
+                    desiredPx = desiredSmall,
+                    minPx = 10f,
+                    text = line,
+                    maxWidth = maxW,
+                    bold = false,
+                    condensed = false,
+                )
+            }
+        } else 0f
+
+        val barH = if (hasBars) max(6f, min(11f, rect.height() * 0.065f)) else 0f
+        val streakH = if (position != null) max(4f, min(7f, barH * 0.65f)) else 0f
+        val barGap = if (hasBars) max(6f, rect.height() * 0.03f) else 0f
+        val streakGap = if (streakH > 0f && hasSessionData) max(4f, rect.height() * 0.02f) else 0f
+        val lineStep = if (hasStats) smallSize * 1.18f else 0f
+        val statsGap = if (hasStats && hasBars) max(6f, rect.height() * 0.03f) else 0f
+
+        val totalBlockH = bigSize +
+            (if (hasBars) barGap + (if (hasSessionData) barH else 0f) + streakGap + streakH else 0f) +
+            statsGap +
+            (lines.size * lineStep)
+
+        c.save()
+        c.clipRect(rect)
+
+        var y = rect.centerY() - totalBlockH * 0.5f + bigSize * 0.84f
         c.drawText(word, rect.centerX(), y, makeTextPaint(bigColor, bigSize, bold = true, condensed = false, align = Paint.Align.CENTER))
 
-        for (l in lines) {
-            y += smallSize * 1.25f
-            c.drawText(l, rect.centerX(), y, makeTextPaint(theme.text, smallSize, bold = false, condensed = false, align = Paint.Align.CENTER))
+        val barLeft = rect.centerX() - maxW * 0.5f
+        val barRight = rect.centerX() + maxW * 0.5f
+        var cursorY = y + bigSize * 0.22f + barGap
+
+        if (hasSessionData && barH > 0f) {
+            val seatedSec = ride!!.seatedS.coerceAtLeast(0)
+            val standingSec = ride.standingS.coerceAtLeast(0)
+            val sumSec = max(1, seatedSec + standingSec)
+            val seatedRatio = (seatedSec.toFloat() / sumSec).coerceIn(0f, 1f)
+            val standingRatio = (standingSec.toFloat() / sumSec).coerceIn(0f, 1f)
+
+            val propRect = RectF(barLeft, cursorY, barRight, cursorY + barH)
+            val cornerR = barH * 0.45f
+            c.drawRoundRect(propRect, cornerR, cornerR, makeFillPaint(theme.surface))
+
+            val seatedW = propRect.width() * seatedRatio
+            val standingW = propRect.width() * standingRatio
+            if (seatedW > 0.5f) {
+                c.drawRect(
+                    RectF(propRect.left, propRect.top, propRect.left + seatedW, propRect.bottom),
+                    makeFillPaint(theme.seated, alpha = 225),
+                )
+            }
+            if (standingW > 0.5f) {
+                c.drawRect(
+                    RectF(propRect.right - standingW, propRect.top, propRect.right, propRect.bottom),
+                    makeFillPaint(theme.standing, alpha = 225),
+                )
+            }
+            c.drawRoundRect(propRect, cornerR, cornerR, makeStrokePaint(theme.grid, 1.3f))
+            cursorY = propRect.bottom + streakGap
         }
+
+        if (position != null && streakH > 0f) {
+            val streakSec = if (standing) (ride?.standingS ?: 0) else (ride?.seatedS ?: 0)
+            val streakProgress = ((streakSec % 120) / 120f).coerceIn(0.08f, 1f)
+            val streakRect = RectF(barLeft, cursorY, barRight, cursorY + streakH)
+            val sRadius = streakH * 0.5f
+            c.drawRoundRect(streakRect, sRadius, sRadius, makeFillPaint(theme.surface))
+            val fillRight = streakRect.left + streakRect.width() * streakProgress
+            c.drawRoundRect(
+                RectF(streakRect.left, streakRect.top, max(streakRect.left + streakH, fillRight), streakRect.bottom),
+                sRadius,
+                sRadius,
+                makeFillPaint(bigColor, alpha = 210),
+            )
+            cursorY = streakRect.bottom
+        }
+
+        if (hasStats) {
+            var textY = cursorY + statsGap + smallSize * 0.85f
+            for (l in lines) {
+                c.drawText(l, rect.centerX(), textY, makeTextPaint(theme.text, smallSize, bold = false, condensed = false, align = Paint.Align.CENTER))
+                textY += lineStep
+            }
+        }
+
+        c.restore()
     }
 
     fun drawMessage(c: Canvas, rect: RectF, message: String, theme: Theme, textPx: Float, color: Int = theme.quiet) {
