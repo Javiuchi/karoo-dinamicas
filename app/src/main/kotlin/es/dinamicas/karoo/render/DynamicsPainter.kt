@@ -11,6 +11,7 @@ import es.dinamicas.karoo.ant.AntLinkStatus
 import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.Angles
 import es.dinamicas.karoo.data.LiveState
+import es.dinamicas.karoo.data.PhaseDisplayConfig
 import es.dinamicas.karoo.data.SegmentSummary
 import es.dinamicas.karoo.data.Snapshot
 import java.util.Locale
@@ -88,6 +89,15 @@ object DynamicsPainter {
     fun deg(v: Double?): String = v?.let { "${it.roundToInt()}°" } ?: "—"
 
     fun anglesText(a: Angles?): String = a?.let { "${it.start.roundToInt()}°–${it.end.roundToInt()}°" } ?: "—"
+
+    private fun phaseLabelText(prefix: String, a: Angles?, showRange: Boolean): String {
+        if (a == null) return "$prefix —"
+        return if (showRange) {
+            "$prefix ${deg(a.arc)} (${a.start.roundToInt()}°–${a.end.roundToInt()}°)"
+        } else {
+            "$prefix ${deg(a.arc)}"
+        }
+    }
 
     fun mmText(v: Double?): String =
         v?.let { String.format(Locale.US, "%+d mm", it.roundToInt()).replace('-', '−') } ?: "— mm"
@@ -211,93 +221,136 @@ object DynamicsPainter {
     }
 
     /**
-     * Campo de fase de potencia:
-     * - Arriba: bloque FP y P con margen limpio respecto al título y acercado en consonancia al gráfico.
-     * - Centro: círculos I y D.
-     * - Abajo: bloque Med FP y Med P un poco más cerca del gráfico, con más separación entre líneas
-     *   y espacio de respiro respecto al borde inferior.
+     * Campo de fase de potencia configurable:
+     * - Arriba: textos instantáneos activos (FP / P y su rango inicio-fin opcional).
+     * - Centro: círculos I y D, que ganan tamaño si se ocultan bloques de texto.
+     * - Abajo: medias activas (Med FP / Med P).
      */
-    fun drawPhaseField(c: Canvas, area: RectF, state: LiveState, theme: Theme, textPx: Float) {
+    fun drawPhaseField(
+        c: Canvas,
+        area: RectF,
+        state: LiveState,
+        theme: Theme,
+        textPx: Float,
+        config: PhaseDisplayConfig = PhaseDisplayConfig(),
+    ) {
         val nowSnap = state.now
         val ride = state.ride
 
-        val topPpL = "FP ${deg(nowSnap.ppLeft?.arc)}"
-        val topPpR = "FP ${deg(nowSnap.ppRight?.arc)}"
-        val topPppL = "P ${deg(nowSnap.pppLeft?.arc)}"
-        val topPppR = "P ${deg(nowSnap.pppRight?.arc)}"
+        val nowLines = buildList {
+            if (config.showNowPp) {
+                add(
+                    Triple(
+                        phaseLabelText("FP", nowSnap.ppLeft, config.showNowPpRange),
+                        phaseLabelText("FP", nowSnap.ppRight, config.showNowPpRange),
+                        theme.phase,
+                    ),
+                )
+            }
+            if (config.showNowPpp) {
+                add(
+                    Triple(
+                        phaseLabelText("P", nowSnap.pppLeft, config.showNowPppRange),
+                        phaseLabelText("P", nowSnap.pppRight, config.showNowPppRange),
+                        theme.peak,
+                    ),
+                )
+            }
+        }
 
-        val botPpL = "Med FP ${deg(ride?.ppLeft?.arc)}"
-        val botPpR = "Med FP ${deg(ride?.ppRight?.arc)}"
-        val botPppL = "Med P ${deg(ride?.pppLeft?.arc)}"
-        val botPppR = "Med P ${deg(ride?.pppRight?.arc)}"
+        val avgLines = buildList {
+            if (config.showAvgPp) {
+                add(
+                    Pair(
+                        "Med FP ${deg(ride?.ppLeft?.arc)}",
+                        "Med FP ${deg(ride?.ppRight?.arc)}",
+                    ),
+                )
+            }
+            if (config.showAvgPpp) {
+                add(
+                    Pair(
+                        "Med P ${deg(ride?.pppLeft?.arc)}",
+                        "Med P ${deg(ride?.pppRight?.arc)}",
+                    ),
+                )
+            }
+        }
 
         val halfW = area.width() / 2f
-        val colTextMaxW = max(24f, halfW * 0.90f)
+        val colTextMaxW = max(24f, halfW * 0.94f)
         val totalH = area.height()
 
         val measureP = makeTextPaint(theme.text, 10f, bold = true, condensed = false)
-        val maxNowW = listOf(topPpL, topPpR, topPppL, topPppR).maxOf { measureP.measureText(it) }
-        val maxAvgW = listOf(botPpL, botPpR, botPppL, botPppR).maxOf { measureP.measureText(it) }
+        val allNowStrings = nowLines.flatMap { listOf(it.first, it.second) }
+        val allAvgStrings = avgLines.flatMap { listOf(it.first, it.second) }
+
+        val maxNowW = allNowStrings.maxOfOrNull { measureP.measureText(it) } ?: 0f
+        val maxAvgW = allAvgStrings.maxOfOrNull { measureP.measureText(it) } ?: 0f
 
         val desiredNowSize = min(textPx * 0.86f, totalH * 0.084f)
         val nowSize = if (maxNowW > 0f && desiredNowSize * (maxNowW / 10f) > colTextMaxW) {
-            max(12f, colTextMaxW * 10f / maxNowW)
-        } else {
+            max(10f, colTextMaxW * 10f / maxNowW)
+        } else if (nowLines.isNotEmpty()) {
             max(12f, desiredNowSize)
+        } else {
+            0f
         }
 
-        val desiredAvgSize = min(nowSize * 0.76f, totalH * 0.066f)
+        val desiredAvgSize = min((if (nowSize > 0f) nowSize else textPx * 0.86f) * 0.76f, totalH * 0.066f)
         val avgSize = if (maxAvgW > 0f && desiredAvgSize * (maxAvgW / 10f) > colTextMaxW) {
             max(10f, colTextMaxW * 10f / maxAvgW)
-        } else {
+        } else if (avgLines.isNotEmpty()) {
             max(10f, desiredAvgSize)
+        } else {
+            0f
         }
 
-        val lineStepNow = nowSize * 1.12f
-        val lineStepAvg = avgSize * 1.24f
+        val lineStepNow = if (nowLines.isNotEmpty()) nowSize * 1.12f else 0f
+        val lineStepAvg = if (avgLines.isNotEmpty()) avgSize * 1.24f else 0f
 
-        val topGapFromTitle = max(12f, nowSize * 0.65f)
-        val botMarginFromBottom = max(16f, avgSize * 0.95f)
+        val topGapFromTitle = if (nowLines.isNotEmpty()) max(12f, nowSize * 0.65f) else max(4f, textPx * 0.20f)
+        val botMarginFromBottom = if (avgLines.isNotEmpty()) max(16f, avgSize * 0.95f) else max(6f, textPx * 0.25f)
 
-        val topBlockH = topGapFromTitle + lineStepNow * 2f
-        val botBlockH = lineStepAvg + avgSize + botMarginFromBottom
+        val topBlockH = if (nowLines.isNotEmpty()) topGapFromTitle + lineStepNow * nowLines.size else topGapFromTitle
+        val botBlockH = if (avgLines.isNotEmpty()) lineStepAvg * (avgLines.size - 1) + avgSize + botMarginFromBottom else botMarginFromBottom
 
-        val topGapToCrank = max(7f, nowSize * 0.38f)
-        val botGapToCrank = max(5f, avgSize * 0.28f)
+        val topGapToCrank = if (nowLines.isNotEmpty()) max(7f, nowSize * 0.38f) else 0f
+        val botGapToCrank = if (avgLines.isNotEmpty()) max(5f, avgSize * 0.28f) else 0f
 
         val graphTop = area.top + topBlockH + topGapToCrank
         val graphBottom = area.bottom - botBlockH - botGapToCrank
         val availH = graphBottom - graphTop
 
         if (availH < 24f) {
-            drawCrankPair(c, area, nowSnap, theme, textPx, showAngles = true)
+            drawCrankPair(c, area, nowSnap, theme, textPx, showAngles = false)
             return
         }
-
-        val yTop1 = area.top + topGapFromTitle + nowSize * 0.92f
-        val yTop2 = yTop1 + lineStepNow
-
-        val yBot2 = area.bottom - botMarginFromBottom
-        val yBot1 = yBot2 - lineStepAvg
-
-        val r = max(10f, min(halfW * 0.35f, availH * 0.43f))
-        val cy = (graphTop + graphBottom) * 0.5f
 
         val cxL = area.left + halfW * 0.5f
         val cxR = area.left + halfW * 1.5f
 
-        c.drawText(topPpL, cxL, yTop1, makeTextPaint(theme.phase, nowSize, bold = true, condensed = false))
-        c.drawText(topPpR, cxR, yTop1, makeTextPaint(theme.phase, nowSize, bold = true, condensed = false))
-        c.drawText(topPppL, cxL, yTop2, makeTextPaint(theme.peak, nowSize, bold = true, condensed = false))
-        c.drawText(topPppR, cxR, yTop2, makeTextPaint(theme.peak, nowSize, bold = true, condensed = false))
+        var yTop = area.top + topGapFromTitle + nowSize * 0.92f
+        for ((leftTxt, rightTxt, col) in nowLines) {
+            c.drawText(leftTxt, cxL, yTop, makeTextPaint(col, nowSize, bold = true, condensed = false))
+            c.drawText(rightTxt, cxR, yTop, makeTextPaint(col, nowSize, bold = true, condensed = false))
+            yTop += lineStepNow
+        }
+
+        val r = max(10f, min(halfW * 0.36f, availH * 0.44f))
+        val cy = (graphTop + graphBottom) * 0.5f
 
         drawSingleCrankSlot(c, area.left, graphTop, halfW, availH, cxL, cy, r, nowSnap.ppLeft, nowSnap.pppLeft, "I", theme, textPx, showAngles = false)
         drawSingleCrankSlot(c, area.left + halfW, graphTop, halfW, availH, cxR, cy, r, nowSnap.ppRight, nowSnap.pppRight, "D", theme, textPx, showAngles = false)
 
-        c.drawText(botPpL, cxL, yBot1, makeTextPaint(theme.quiet, avgSize, bold = true, condensed = false))
-        c.drawText(botPpR, cxR, yBot1, makeTextPaint(theme.quiet, avgSize, bold = true, condensed = false))
-        c.drawText(botPppL, cxL, yBot2, makeTextPaint(theme.quiet, avgSize, bold = true, condensed = false))
-        c.drawText(botPppR, cxR, yBot2, makeTextPaint(theme.quiet, avgSize, bold = true, condensed = false))
+        if (avgLines.isNotEmpty()) {
+            var yBot = area.bottom - botMarginFromBottom - avgSize * (avgLines.size - 1) * 1.24f
+            for ((leftAvg, rightAvg) in avgLines) {
+                c.drawText(leftAvg, cxL, yBot, makeTextPaint(theme.quiet, avgSize, bold = true, condensed = false))
+                c.drawText(rightAvg, cxR, yBot, makeTextPaint(theme.quiet, avgSize, bold = true, condensed = false))
+                yBot += lineStepAvg
+            }
+        }
     }
 
     /**
@@ -359,7 +412,6 @@ object DynamicsPainter {
             valueBaseSize
         }
 
-        // Separamos los datos de abajo respecto al gráfico y dejamos buen aire hasta el borde inferior
         val gapPedalToText = max(9f, valueBaseSize * 0.42f)
         val minTopForBody = rect.top + topPad + labelSize * 1.25f + 2f
         val maxBottomForBody = rect.bottom - botPad - textBlockH - gapPedalToText
@@ -367,7 +419,6 @@ object DynamicsPainter {
         val bodyBottom = max(minTopForBody + 10f, maxBottomForBody)
         val bodyTop = max(minTopForBody, bodyBottom - compactPedalH)
 
-        // Etiquetas superiores muy cerca del gráfico sin tocarlo
         val topLabelY = bodyTop - max(2.5f, labelSize * 0.18f)
 
         val body = RectF(
@@ -589,7 +640,15 @@ object DynamicsPainter {
         return p.textSize * 1.35f
     }
 
-    fun renderField(kind: FieldKind, state: LiveState, widthPx: Int, heightPx: Int, textPx: Float, night: Boolean): Bitmap {
+    fun renderField(
+        kind: FieldKind,
+        state: LiveState,
+        widthPx: Int,
+        heightPx: Int,
+        textPx: Float,
+        night: Boolean,
+        phaseConfig: PhaseDisplayConfig = PhaseDisplayConfig(),
+    ): Bitmap {
         val w0 = max(40, widthPx)
         val h0 = max(30, heightPx)
         val s = min(1.0, sqrt(MAX_PIXELS.toDouble() / (w0.toDouble() * h0))).toFloat()
@@ -598,11 +657,20 @@ object DynamicsPainter {
         val theme = Theme(night)
         c.drawColor(theme.background)
         c.scale(s, s)
-        drawFieldContent(c, kind, state, w0.toFloat(), h0.toFloat(), textPx, theme)
+        drawFieldContent(c, kind, state, w0.toFloat(), h0.toFloat(), textPx, theme, phaseConfig)
         return bmp
     }
 
-    fun drawFieldContent(c: Canvas, kind: FieldKind, state: LiveState, w: Float, h: Float, textPx: Float, theme: Theme) {
+    fun drawFieldContent(
+        c: Canvas,
+        kind: FieldKind,
+        state: LiveState,
+        w: Float,
+        h: Float,
+        textPx: Float,
+        theme: Theme,
+        phaseConfig: PhaseDisplayConfig = PhaseDisplayConfig(),
+    ) {
         val (titleText, shortTitle) = when (kind) {
             FieldKind.FULL -> "DINÁMICAS" to "DINÁMICAS"
             FieldKind.PHASE -> "FASE DE POTENCIA" to "FASE POT."
@@ -625,7 +693,7 @@ object DynamicsPainter {
         }
         val nowSnap: Snapshot = state.now
         when (kind) {
-            FieldKind.PHASE -> drawPhaseField(c, area, state, theme, textPx)
+            FieldKind.PHASE -> drawPhaseField(c, area, state, theme, textPx, phaseConfig)
             FieldKind.PCO -> drawPedalPair(
                 c,
                 area,

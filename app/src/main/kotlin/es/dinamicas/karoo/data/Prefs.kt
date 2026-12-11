@@ -3,6 +3,19 @@ package es.dinamicas.karoo.data
 import android.content.Context
 import android.content.SharedPreferences
 
+/** Configuración granular de qué textos se muestran en el campo de Fase de Potencia. */
+data class PhaseDisplayConfig(
+    val showNowPp: Boolean = true,
+    val showNowPpRange: Boolean = true,
+    val showNowPpp: Boolean = true,
+    val showNowPppRange: Boolean = true,
+    val showAvgPp: Boolean = true,
+    val showAvgPpp: Boolean = true,
+) {
+    val hasAnyNowText: Boolean get() = showNowPp || showNowPpp
+    val hasAnyAvgText: Boolean get() = showAvgPp || showAvgPpp
+}
+
 /** Ajustes de la extensión (variante v2 independiente). */
 class Prefs(context: Context) {
     private val sp: SharedPreferences =
@@ -23,9 +36,49 @@ class Prefs(context: Context) {
         get() = sp.getLong(KEY_CURRENT, 0L)
         set(v) = sp.edit().putLong(KEY_CURRENT, v).apply()
 
+    var showNowPp: Boolean
+        get() = sp.getBoolean(KEY_SHOW_NOW_PP, true)
+        set(v) = sp.edit().putBoolean(KEY_SHOW_NOW_PP, v).apply()
+
+    var showNowPpRange: Boolean
+        get() = sp.getBoolean(KEY_SHOW_NOW_PP_RANGE, true)
+        set(v) = sp.edit().putBoolean(KEY_SHOW_NOW_PP_RANGE, v).apply()
+
+    var showNowPpp: Boolean
+        get() = sp.getBoolean(KEY_SHOW_NOW_PPP, true)
+        set(v) = sp.edit().putBoolean(KEY_SHOW_NOW_PPP, v).apply()
+
+    var showNowPppRange: Boolean
+        get() = sp.getBoolean(KEY_SHOW_NOW_PPP_RANGE, true)
+        set(v) = sp.edit().putBoolean(KEY_SHOW_NOW_PPP_RANGE, v).apply()
+
+    var showAvgPp: Boolean
+        get() = sp.getBoolean(KEY_SHOW_AVG_PP, true)
+        set(v) = sp.edit().putBoolean(KEY_SHOW_AVG_PP, v).apply()
+
+    var showAvgPpp: Boolean
+        get() = sp.getBoolean(KEY_SHOW_AVG_PPP, true)
+        set(v) = sp.edit().putBoolean(KEY_SHOW_AVG_PPP, v).apply()
+
+    fun phaseDisplayConfig(): PhaseDisplayConfig = PhaseDisplayConfig(
+        showNowPp = showNowPp,
+        showNowPpRange = showNowPpRange,
+        showNowPpp = showNowPpp,
+        showNowPppRange = showNowPppRange,
+        showAvgPp = showAvgPp,
+        showAvgPpp = showAvgPpp,
+    )
+
     companion object {
         private const val KEY_DEVICE = "device_number"
         private const val KEY_AUTO = "device_auto"
         private const val KEY_CURRENT = "current_ride"
+
+        private const val KEY_SHOW_NOW_PP = "phase_show_now_pp"
+        private const val KEY_SHOW_NOW_PP_RANGE = "phase_show_now_pp_range"
+        private const val KEY_SHOW_NOW_PPP = "phase_show_now_ppp"
+        private const val KEY_SHOW_NOW_PPP_RANGE = "phase_show_now_ppp_range"
+        private const val KEY_SHOW_AVG_PP = "phase_show_avg_pp"
+        private const val KEY_SHOW_AVG_PPP = "phase_show_avg_ppp"
     }
 }

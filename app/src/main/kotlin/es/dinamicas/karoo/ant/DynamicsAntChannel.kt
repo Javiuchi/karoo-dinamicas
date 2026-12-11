@@ -200,7 +200,12 @@ class DynamicsAntChannel(
             delay(CONFIG_STEP_MS)
             ch.setPeriod(BIKE_POWER_PERIOD)
             delay(CONFIG_STEP_MS)
-            runCatching { ch.setSearchTimeout(LowPrioritySearchTimeout.TWENTY_FIVE_SECONDS, HighPrioritySearchTimeout.DISABLED) }
+            runCatching {
+                ch.setSearchTimeout(
+                    LowPrioritySearchTimeout.TWENTY_FIVE_SECONDS,
+                    HighPrioritySearchTimeout.FIVE_SECONDS,
+                )
+            }
             if (stopped) {
                 channel = null
                 release(ch)
@@ -266,7 +271,7 @@ class DynamicsAntChannel(
                     if (code == EventCode.RX_SEARCH_TIMEOUT) {
                         setStatus(AntLinkStatus.SEARCHING)
                         val rest = if (everTracked) TRACKED_SEARCH_REST_MS
-                        else (SEARCH_REST_MS shl searchRests.coerceAtMost(4)).coerceAtMost(MAX_SEARCH_REST_MS)
+                        else (SEARCH_REST_MS + (searchRests * 500L)).coerceAtMost(MAX_SEARCH_REST_MS)
                         searchRests++
                         recycle(rest)
                     }
@@ -307,13 +312,13 @@ class DynamicsAntChannel(
         const val ANT_PLUS_RF = 57
         const val BIKE_POWER_PERIOD = 8182
         private const val CONFIG_STEP_MS = 50L
-        private const val REBIND_DELAY_MS = 3_000L
-        private const val NO_CHANNEL_RETRY_MS = 15_000L
-        private const val MAX_BACKOFF_MS = 5_000L
-        private const val TRACKED_SEARCH_REST_MS = 8_000L
-        private const val SEARCH_REST_MS = 5_000L
-        private const val MAX_SEARCH_REST_MS = 60_000L
-        private const val WATCHDOG_PERIOD_MS = 10_000L
-        private const val SILENCE_TIMEOUT_MS = 30_000L
+        private const val REBIND_DELAY_MS = 2_000L
+        private const val NO_CHANNEL_RETRY_MS = 8_000L
+        private const val MAX_BACKOFF_MS = 4_000L
+        private const val TRACKED_SEARCH_REST_MS = 4_000L
+        private const val SEARCH_REST_MS = 1_500L
+        private const val MAX_SEARCH_REST_MS = 4_000L
+        private const val WATCHDOG_PERIOD_MS = 3_000L
+        private const val SILENCE_TIMEOUT_MS = 25_000L
     }
 }
