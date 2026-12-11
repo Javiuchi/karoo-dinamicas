@@ -3,8 +3,9 @@ package es.dinamicas.karoo.data
 import android.content.Context
 import android.content.SharedPreferences
 
-/** Configuración granular de qué textos se muestran en el campo de Fase de Potencia. */
+/** Configuración granular de qué textos y gráficos se muestran en el campo de Fase de Potencia. */
 data class PhaseDisplayConfig(
+    val showCranks: Boolean = true,
     val showNowPp: Boolean = true,
     val showNowPpRange: Boolean = true,
     val showNowPpp: Boolean = true,
@@ -37,6 +38,10 @@ class Prefs(context: Context) {
     var currentRideId: Long
         get() = sp.getLong(KEY_CURRENT, 0L)
         set(v) = sp.edit().putLong(KEY_CURRENT, v).apply()
+
+    var showCranks: Boolean
+        get() = sp.getBoolean(KEY_SHOW_CRANKS, true)
+        set(v) = sp.edit().putBoolean(KEY_SHOW_CRANKS, v).apply()
 
     var showNowPp: Boolean
         get() = sp.getBoolean(KEY_SHOW_NOW_PP, true)
@@ -71,6 +76,7 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean(KEY_SHOW_AVG_PPP_RANGE, v).apply()
 
     fun phaseDisplayConfig(): PhaseDisplayConfig = PhaseDisplayConfig(
+        showCranks = showCranks,
         showNowPp = showNowPp,
         showNowPpRange = showNowPpRange,
         showNowPpp = showNowPpp,
@@ -86,6 +92,7 @@ class Prefs(context: Context) {
         private const val KEY_AUTO = "device_auto"
         private const val KEY_CURRENT = "current_ride"
 
+        private const val KEY_SHOW_CRANKS = "phase_show_cranks"
         private const val KEY_SHOW_NOW_PP = "phase_show_now_pp"
         private const val KEY_SHOW_NOW_PP_RANGE = "phase_show_now_pp_range"
         private const val KEY_SHOW_NOW_PPP = "phase_show_now_ppp"
