@@ -390,7 +390,6 @@ object DynamicsPainter {
             drawLineList(botLines, area.bottom - botMarginFromBottom - botTextH, avgMainSize, avgSubSize)
         }
     }
-
     /**
      * Plataforma del pedal vista desde arriba con el punto de apoyo (PCO) instantáneo.
      * Etiquetas superiores muy próximas al gráfico sin tocarlo, textos inferiores separados del gráfico
