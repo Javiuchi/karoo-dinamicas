@@ -356,7 +356,7 @@ object DynamicsPainter {
         }
 
         val halfW = area.width() / 2f
-        val colTextMaxW = max(24f, halfW * 0.92f)
+        val colTextMaxW = max(24f, halfW * 0.90f)
         val cxL = area.left + halfW * 0.5f
         val cxR = area.left + halfW * 1.5f
 
@@ -544,8 +544,10 @@ object DynamicsPainter {
             return
         }
 
-        // En vista amplia (pantalla completa), repartimos el espacio sobrante entre los bloques y el gráfico.
-        val r = max(minMeaningfulRadius, min(halfW * 0.47f, availH * 0.50f))
+        // Tope de radio lateral/central para que siempre quede margen de aire a ambos lados y entre I y D.
+        val sideMargin = max(6f, halfW * 0.08f)
+        val maxRadiusByWidth = max(minMeaningfulRadius, halfW - sideMargin)
+        val r = max(minMeaningfulRadius, min(maxRadiusByWidth, min(halfW * 0.41f, availH * 0.48f)))
         val desiredGraphSpan = r * 2.08f
         val extraSpan = max(0f, availH - desiredGraphSpan)
         val hasTop = topLines.isNotEmpty()

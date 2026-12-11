@@ -41,11 +41,21 @@ class MainActivity : Activity() {
         root.addFull(status)
 
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val settings = actionButton("Pedales y ajustes") { startActivity(Intent(this, SettingsActivity::class.java)) }
-        val test = actionButton("Probar en vivo") { toggleLive() }
-        buttons.addView(settings, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        buttons.addView(test, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val pedals = actionButton("Detección de pedales") {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+        val fields = actionButton("Campos y avisos") {
+            startActivity(Intent(this, FieldSettingsActivity::class.java))
+        }
+        buttons.addView(pedals, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            rightMargin = dpi(4)
+        })
+        buttons.addView(fields, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            leftMargin = dpi(4)
+        })
         root.addFull(buttons)
+
+        root.addFull(actionButton("Probar en vivo") { toggleLive() })
 
         live = LiveFieldView(this).apply { visibility = View.GONE }
         root.addFull(live, dpi(380))
