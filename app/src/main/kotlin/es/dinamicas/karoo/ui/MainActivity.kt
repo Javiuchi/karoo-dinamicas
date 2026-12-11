@@ -40,38 +40,63 @@ class MainActivity : Activity() {
 
         fun equalMenuButton(label: String, onClick: () -> Unit): Button =
             actionButton(label, onClick).apply {
+                minWidth = 0
+                minimumWidth = 0
                 minHeight = btnH
                 minimumHeight = btnH
                 maxLines = 2
+                includeFontPadding = false
                 gravity = Gravity.CENTER
-                setPadding(dpi(6), dpi(6), dpi(6), dpi(6))
+                setPadding(dpi(6), dpi(4), dpi(6), dpi(4))
             }
 
-        val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val row1 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         row1.addView(
             equalMenuButton("Detección pedales") {
                 startActivity(Intent(this, SettingsActivity::class.java))
             },
-            LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
+            LinearLayout.LayoutParams(0, btnH, 1f).apply {
+                rightMargin = gap
+                topMargin = 0
+                bottomMargin = 0
+            },
         )
         row1.addView(
             equalMenuButton("Campos de FP") {
                 startActivity(Intent(this, PhaseFieldsActivity::class.java))
             },
-            LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
+            LinearLayout.LayoutParams(0, btnH, 1f).apply {
+                leftMargin = gap
+                topMargin = 0
+                bottomMargin = 0
+            },
         )
         root.addFull(row1)
 
-        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val row2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         row2.addView(
             equalMenuButton("Avisos rango") {
                 startActivity(Intent(this, WarningsActivity::class.java))
             },
-            LinearLayout.LayoutParams(0, btnH, 1f).apply { rightMargin = gap },
+            LinearLayout.LayoutParams(0, btnH, 1f).apply {
+                rightMargin = gap
+                topMargin = 0
+                bottomMargin = 0
+            },
         )
         row2.addView(
             equalMenuButton("Probar en vivo") { toggleLive() },
-            LinearLayout.LayoutParams(0, btnH, 1f).apply { leftMargin = gap },
+            LinearLayout.LayoutParams(0, btnH, 1f).apply {
+                leftMargin = gap
+                topMargin = 0
+                bottomMargin = 0
+            },
         )
         root.addFull(row2)
 
