@@ -8,6 +8,7 @@ import es.dinamicas.karoo.ant.RiderPosition
 import es.dinamicas.karoo.data.Angles
 import es.dinamicas.karoo.data.AntController
 import es.dinamicas.karoo.data.LiveState
+import es.dinamicas.karoo.data.Prefs
 import es.dinamicas.karoo.data.SegmentSummary
 import es.dinamicas.karoo.data.Snapshot
 import es.dinamicas.karoo.render.DynamicsPainter
@@ -77,8 +78,18 @@ class GraphicDynamicsType(
             val textPx = config.textSize * density
             val (w, h) = config.viewSize
             val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            val prefs = Prefs(context)
             runCatching {
-                val bmp = DynamicsPainter.renderField(kind, state, w, h, textPx, night)
+                val bmp = DynamicsPainter.renderField(
+                    kind = kind,
+                    state = state,
+                    widthPx = w,
+                    heightPx = h,
+                    textPx = textPx,
+                    night = night,
+                    phaseConfig = prefs.phaseDisplayConfig(),
+                    thresholds = prefs.warningThresholds(),
+                )
                 val rv = RemoteViews(context.packageName, R.layout.field_image)
                 rv.setImageViewBitmap(R.id.field_image, bmp)
                 emitter.updateView(rv)

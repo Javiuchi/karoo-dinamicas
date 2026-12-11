@@ -65,6 +65,7 @@ fun Context.actionButton(text: String, onClick: () -> Unit): Button = Button(thi
     this.text = text
     isAllCaps = false
     textSize = 16f
+    setTextColor(Color.BLACK)
     setOnClickListener { onClick() }
 }
 

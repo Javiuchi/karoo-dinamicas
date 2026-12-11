@@ -15,7 +15,9 @@ import es.dinamicas.karoo.data.LiveState
 import es.dinamicas.karoo.data.PhaseDisplayConfig
 import es.dinamicas.karoo.data.SegmentSummary
 import es.dinamicas.karoo.data.Snapshot
+import es.dinamicas.karoo.data.WarningThresholds
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -97,6 +99,25 @@ object DynamicsPainter {
 
     fun mmText(v: Double?): String =
         v?.let { String.format(Locale.US, "%+d mm", it.roundToInt()).replace('-', '−') } ?: "— mm"
+
+    private fun isPcoOutOfRange(pcoMm: Double?, maxMm: Int): Boolean {
+        if (pcoMm == null || maxMm <= 0) return false
+        return abs(pcoMm) > maxMm.toDouble()
+    }
+
+    private fun isArcOutOfStandardRange(
+        angles: Angles?,
+        minDeg: Double,
+        maxDeg: Double,
+        tolerancePct: Int,
+    ): Boolean {
+        if (angles == null || tolerancePct <= 0) return false
+        val factor = tolerancePct / 100.0
+        val low = minDeg * (1.0 - factor)
+        val high = maxDeg * (1.0 + factor)
+        val arcDeg = angles.arc
+        return arcDeg < low || arcDeg > high
+    }
 
     fun duration(s: Int): String {
         val h = s / 3600
@@ -219,7 +240,8 @@ object DynamicsPainter {
     private data class DualColLine(
         val left: String,
         val right: String,
-        val color: Int,
+        val leftColor: Int,
+        val rightColor: Int,
         val isSubRange: Boolean,
     )
 
@@ -237,36 +259,66 @@ object DynamicsPainter {
         theme: Theme,
         textPx: Float,
         config: PhaseDisplayConfig = PhaseDisplayConfig(),
+        thresholds: WarningThresholds = WarningThresholds(),
     ) {
         val nowSnap = state.now
         val ride = state.ride
 
+        val ppLeftWarn = isArcOutOfStandardRange(
+            nowSnap.ppLeft,
+            WarningThresholds.STANDARD_PP_MIN_DEG,
+            WarningThresholds.STANDARD_PP_MAX_DEG,
+            thresholds.ppTolerancePct,
+        )
+        val ppRightWarn = isArcOutOfStandardRange(
+            nowSnap.ppRight,
+            WarningThresholds.STANDARD_PP_MIN_DEG,
+            WarningThresholds.STANDARD_PP_MAX_DEG,
+            thresholds.ppTolerancePct,
+        )
+        val pppLeftWarn = isArcOutOfStandardRange(
+            nowSnap.pppLeft,
+            WarningThresholds.STANDARD_PPP_MIN_DEG,
+            WarningThresholds.STANDARD_PPP_MAX_DEG,
+            thresholds.pppTolerancePct,
+        )
+        val pppRightWarn = isArcOutOfStandardRange(
+            nowSnap.pppRight,
+            WarningThresholds.STANDARD_PPP_MIN_DEG,
+            WarningThresholds.STANDARD_PPP_MAX_DEG,
+            thresholds.pppTolerancePct,
+        )
+
         val topLines = buildList {
             if (config.showNowPp) {
-                add(DualColLine("FP ${deg(nowSnap.ppLeft?.arc)}", "FP ${deg(nowSnap.ppRight?.arc)}", theme.phase, isSubRange = false))
+                val cL = if (ppLeftWarn) theme.warning else theme.phase
+                val cR = if (ppRightWarn) theme.warning else theme.phase
+                add(DualColLine("FP ${deg(nowSnap.ppLeft?.arc)}", "FP ${deg(nowSnap.ppRight?.arc)}", cL, cR, isSubRange = false))
                 if (config.showNowPpRange) {
-                    add(DualColLine(rangeParensText(nowSnap.ppLeft), rangeParensText(nowSnap.ppRight), theme.phase, isSubRange = true))
+                    add(DualColLine(rangeParensText(nowSnap.ppLeft), rangeParensText(nowSnap.ppRight), cL, cR, isSubRange = true))
                 }
             }
             if (config.showNowPpp) {
-                add(DualColLine("P ${deg(nowSnap.pppLeft?.arc)}", "P ${deg(nowSnap.pppRight?.arc)}", theme.peak, isSubRange = false))
+                val cL = if (pppLeftWarn) theme.warning else theme.peak
+                val cR = if (pppRightWarn) theme.warning else theme.peak
+                add(DualColLine("P ${deg(nowSnap.pppLeft?.arc)}", "P ${deg(nowSnap.pppRight?.arc)}", cL, cR, isSubRange = false))
                 if (config.showNowPppRange) {
-                    add(DualColLine(rangeParensText(nowSnap.pppLeft), rangeParensText(nowSnap.pppRight), theme.peak, isSubRange = true))
+                    add(DualColLine(rangeParensText(nowSnap.pppLeft), rangeParensText(nowSnap.pppRight), cL, cR, isSubRange = true))
                 }
             }
         }
 
         val botLines = buildList {
             if (config.showAvgPp) {
-                add(DualColLine("Med FP ${deg(ride?.ppLeft?.arc)}", "Med FP ${deg(ride?.ppRight?.arc)}", theme.avgPhase, isSubRange = false))
+                add(DualColLine("Med FP ${deg(ride?.ppLeft?.arc)}", "Med FP ${deg(ride?.ppRight?.arc)}", theme.avgPhase, theme.avgPhase, isSubRange = false))
                 if (config.showAvgPpRange) {
-                    add(DualColLine(rangeParensText(ride?.ppLeft), rangeParensText(ride?.ppRight), theme.avgPhase, isSubRange = true))
+                    add(DualColLine(rangeParensText(ride?.ppLeft), rangeParensText(ride?.ppRight), theme.avgPhase, theme.avgPhase, isSubRange = true))
                 }
             }
             if (config.showAvgPpp) {
-                add(DualColLine("Med P ${deg(ride?.pppLeft?.arc)}", "Med P ${deg(ride?.pppRight?.arc)}", theme.avgPeak, isSubRange = false))
+                add(DualColLine("Med P ${deg(ride?.pppLeft?.arc)}", "Med P ${deg(ride?.pppRight?.arc)}", theme.avgPeak, theme.avgPeak, isSubRange = false))
                 if (config.showAvgPppRange) {
-                    add(DualColLine(rangeParensText(ride?.pppLeft), rangeParensText(ride?.pppRight), theme.avgPeak, isSubRange = true))
+                    add(DualColLine(rangeParensText(ride?.pppLeft), rangeParensText(ride?.pppRight), theme.avgPeak, theme.avgPeak, isSubRange = true))
                 }
             }
         }
@@ -340,8 +392,8 @@ object DynamicsPainter {
                 val line = lines[i]
                 val sz = if (line.isSubRange) subSz else mainSz
                 y += if (i == 0) sz * firstLineFactor else sz * (if (line.isSubRange) subGapFactor else mainGapFactor)
-                c.drawText(line.left, cxL, y, makeTextPaint(line.color, sz, bold = true, condensed = false))
-                c.drawText(line.right, cxR, y, makeTextPaint(line.color, sz, bold = true, condensed = false))
+                c.drawText(line.left, cxL, y, makeTextPaint(line.leftColor, sz, bold = true, condensed = false))
+                c.drawText(line.right, cxR, y, makeTextPaint(line.rightColor, sz, bold = true, condensed = false))
             }
         }
 
@@ -490,6 +542,7 @@ object DynamicsPainter {
         hist: IntArray? = null,
         label: String = if (isLeft) "IZQ" else "DER",
         avgMm: Double? = null,
+        pcoMaxMm: Int = WarningThresholds.DEFAULT_PCO_MAX_MM,
     ) {
         val showDualLines = avgMm != null
         val colW = max(24f, rect.width() * 0.90f)
@@ -640,6 +693,7 @@ object DynamicsPainter {
 
         val valueColor = when {
             pcoMm == null -> theme.quiet
+            isPcoOutOfRange(pcoMm, pcoMaxMm) -> theme.warning
             pcoMm > 0.0 -> theme.pcoPos
             pcoMm < 0.0 -> theme.pcoNeg
             else -> theme.text
@@ -770,6 +824,7 @@ object DynamicsPainter {
         textPx: Float,
         night: Boolean,
         phaseConfig: PhaseDisplayConfig = PhaseDisplayConfig(),
+        thresholds: WarningThresholds = WarningThresholds(),
     ): Bitmap {
         val w0 = max(40, widthPx)
         val h0 = max(30, heightPx)
@@ -779,7 +834,7 @@ object DynamicsPainter {
         val theme = Theme(night)
         c.drawColor(theme.background)
         c.scale(s, s)
-        drawFieldContent(c, kind, state, w0.toFloat(), h0.toFloat(), textPx, theme, phaseConfig)
+        drawFieldContent(c, kind, state, w0.toFloat(), h0.toFloat(), textPx, theme, phaseConfig, thresholds)
         return bmp
     }
 
@@ -792,6 +847,7 @@ object DynamicsPainter {
         textPx: Float,
         theme: Theme,
         phaseConfig: PhaseDisplayConfig = PhaseDisplayConfig(),
+        thresholds: WarningThresholds = WarningThresholds(),
     ) {
         val (titleText, shortTitle) = when (kind) {
             FieldKind.FULL -> "DINÁMICAS" to "DINÁMICAS"
@@ -815,7 +871,7 @@ object DynamicsPainter {
         }
         val nowSnap: Snapshot = state.now
         when (kind) {
-            FieldKind.PHASE -> drawPhaseField(c, area, state, theme, textPx, phaseConfig)
+            FieldKind.PHASE -> drawPhaseField(c, area, state, theme, textPx, phaseConfig, thresholds)
             FieldKind.PCO -> drawPedalPair(
                 c,
                 area,
@@ -825,9 +881,10 @@ object DynamicsPainter {
                 textPx,
                 avgLeft = state.ride?.pcoLeft,
                 avgRight = state.ride?.pcoRight,
+                pcoMaxMm = thresholds.pcoMaxMm,
             )
             FieldKind.POSITION -> drawPosition(c, area, nowSnap.position, state.ride, theme, textPx)
-            FieldKind.FULL -> drawFull(c, area, nowSnap, theme, textPx)
+            FieldKind.FULL -> drawFull(c, area, nowSnap, theme, textPx, thresholds)
         }
     }
 
@@ -875,14 +932,22 @@ object DynamicsPainter {
         histR: IntArray? = null,
         avgLeft: Double? = null,
         avgRight: Double? = null,
+        pcoMaxMm: Int = WarningThresholds.DEFAULT_PCO_MAX_MM,
     ) {
         val halfW = area.width() / 2f
         val pad = halfW * 0.03f
-        drawPedal(c, RectF(area.left + pad, area.top, area.left + halfW - pad, area.bottom), left, true, theme, textPx, histL, avgMm = avgLeft)
-        drawPedal(c, RectF(area.left + halfW + pad, area.top, area.right - pad, area.bottom), right, false, theme, textPx, histR, avgMm = avgRight)
+        drawPedal(c, RectF(area.left + pad, area.top, area.left + halfW - pad, area.bottom), left, true, theme, textPx, histL, avgMm = avgLeft, pcoMaxMm = pcoMaxMm)
+        drawPedal(c, RectF(area.left + halfW + pad, area.top, area.right - pad, area.bottom), right, false, theme, textPx, histR, avgMm = avgRight, pcoMaxMm = pcoMaxMm)
     }
 
-    private fun drawFull(c: Canvas, area: RectF, data: Snapshot, theme: Theme, textPx: Float) {
+    private fun drawFull(
+        c: Canvas,
+        area: RectF,
+        data: Snapshot,
+        theme: Theme,
+        textPx: Float,
+        thresholds: WarningThresholds = WarningThresholds(),
+    ) {
         val h = area.height()
         if (h < textPx * 4.5f) {
             drawCrankPair(c, area, data, theme, textPx, showAngles = false)
@@ -894,7 +959,15 @@ object DynamicsPainter {
         val pedalArea = RectF(area.left, crankArea.bottom + h * 0.02f, area.right, crankArea.bottom + h * 0.02f + pedalH)
 
         drawCrankPair(c, crankArea, data, theme, textPx)
-        drawPedalPair(c, pedalArea, data.pcoLeftMm?.toDouble(), data.pcoRightMm?.toDouble(), theme, textPx * 0.85f)
+        drawPedalPair(
+            c,
+            pedalArea,
+            data.pcoLeftMm?.toDouble(),
+            data.pcoRightMm?.toDouble(),
+            theme,
+            textPx * 0.85f,
+            pcoMaxMm = thresholds.pcoMaxMm,
+        )
     }
 
     /** Rango de PCO representado a cada lado del centro, en mm. */

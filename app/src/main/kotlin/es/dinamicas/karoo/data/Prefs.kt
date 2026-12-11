@@ -19,6 +19,31 @@ data class PhaseDisplayConfig(
     val hasAnyAvgText: Boolean get() = showAvgPp || showAvgPpp
 }
 
+/**
+ * Umbrales de aviso en rojo (0 = desactivado):
+ * - [pcoMaxMm]: límite en mm (|PCO| > pcoMaxMm). Estándar de referencia: ±5 mm.
+ * - [ppTolerancePct]: margen porcentual permitido respecto al arco estándar de FP (170°–210°, centro 190°).
+ * - [pppTolerancePct]: margen porcentual permitido respecto al arco estándar de P (45°–85°, centro 65°).
+ */
+data class WarningThresholds(
+    val pcoMaxMm: Int = DEFAULT_PCO_MAX_MM,
+    val ppTolerancePct: Int = DEFAULT_PP_TOLERANCE_PCT,
+    val pppTolerancePct: Int = DEFAULT_PPP_TOLERANCE_PCT,
+) {
+    companion object {
+        const val DEFAULT_PCO_MAX_MM = 5
+        const val STANDARD_PP_CENTER_DEG = 190.0
+        const val STANDARD_PP_MIN_DEG = 170.0
+        const val STANDARD_PP_MAX_DEG = 210.0
+        const val DEFAULT_PP_TOLERANCE_PCT = 15
+
+        const val STANDARD_PPP_CENTER_DEG = 65.0
+        const val STANDARD_PPP_MIN_DEG = 45.0
+        const val STANDARD_PPP_MAX_DEG = 85.0
+        const val DEFAULT_PPP_TOLERANCE_PCT = 25
+    }
+}
+
 /** Ajustes de la extensión (variante v2 independiente). */
 class Prefs(context: Context) {
     private val sp: SharedPreferences =
@@ -75,6 +100,18 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_SHOW_AVG_PPP_RANGE, true)
         set(v) = sp.edit().putBoolean(KEY_SHOW_AVG_PPP_RANGE, v).apply()
 
+    var warnPcoMaxMm: Int
+        get() = sp.getInt(KEY_WARN_PCO_MM, WarningThresholds.DEFAULT_PCO_MAX_MM).coerceAtLeast(0)
+        set(v) = sp.edit().putInt(KEY_WARN_PCO_MM, v.coerceAtLeast(0)).apply()
+
+    var warnPpTolerancePct: Int
+        get() = sp.getInt(KEY_WARN_PP_PCT, WarningThresholds.DEFAULT_PP_TOLERANCE_PCT).coerceAtLeast(0)
+        set(v) = sp.edit().putInt(KEY_WARN_PP_PCT, v.coerceAtLeast(0)).apply()
+
+    var warnPppTolerancePct: Int
+        get() = sp.getInt(KEY_WARN_PPP_PCT, WarningThresholds.DEFAULT_PPP_TOLERANCE_PCT).coerceAtLeast(0)
+        set(v) = sp.edit().putInt(KEY_WARN_PPP_PCT, v.coerceAtLeast(0)).apply()
+
     fun phaseDisplayConfig(): PhaseDisplayConfig = PhaseDisplayConfig(
         showCranks = showCranks,
         showNowPp = showNowPp,
@@ -85,6 +122,12 @@ class Prefs(context: Context) {
         showAvgPpRange = showAvgPpRange,
         showAvgPpp = showAvgPpp,
         showAvgPppRange = showAvgPppRange,
+    )
+
+    fun warningThresholds(): WarningThresholds = WarningThresholds(
+        pcoMaxMm = warnPcoMaxMm,
+        ppTolerancePct = warnPpTolerancePct,
+        pppTolerancePct = warnPppTolerancePct,
     )
 
     companion object {
@@ -101,5 +144,9 @@ class Prefs(context: Context) {
         private const val KEY_SHOW_AVG_PP_RANGE = "phase_show_avg_pp_range"
         private const val KEY_SHOW_AVG_PPP = "phase_show_avg_ppp"
         private const val KEY_SHOW_AVG_PPP_RANGE = "phase_show_avg_ppp_range"
+
+        private const val KEY_WARN_PCO_MM = "warn_pco_max_mm"
+        private const val KEY_WARN_PP_PCT = "warn_pp_tolerance_pct"
+        private const val KEY_WARN_PPP_PCT = "warn_ppp_tolerance_pct"
     }
 }
