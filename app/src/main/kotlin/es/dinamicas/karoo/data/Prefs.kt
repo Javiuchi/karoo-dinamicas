@@ -10,7 +10,9 @@ data class PhaseDisplayConfig(
     val showNowPpp: Boolean = true,
     val showNowPppRange: Boolean = true,
     val showAvgPp: Boolean = true,
+    val showAvgPpRange: Boolean = true,
     val showAvgPpp: Boolean = true,
+    val showAvgPppRange: Boolean = true,
 ) {
     val hasAnyNowText: Boolean get() = showNowPp || showNowPpp
     val hasAnyAvgText: Boolean get() = showAvgPp || showAvgPpp
@@ -56,9 +58,17 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_SHOW_AVG_PP, true)
         set(v) = sp.edit().putBoolean(KEY_SHOW_AVG_PP, v).apply()
 
+    var showAvgPpRange: Boolean
+        get() = sp.getBoolean(KEY_SHOW_AVG_PP_RANGE, true)
+        set(v) = sp.edit().putBoolean(KEY_SHOW_AVG_PP_RANGE, v).apply()
+
     var showAvgPpp: Boolean
         get() = sp.getBoolean(KEY_SHOW_AVG_PPP, true)
         set(v) = sp.edit().putBoolean(KEY_SHOW_AVG_PPP, v).apply()
+
+    var showAvgPppRange: Boolean
+        get() = sp.getBoolean(KEY_SHOW_AVG_PPP_RANGE, true)
+        set(v) = sp.edit().putBoolean(KEY_SHOW_AVG_PPP_RANGE, v).apply()
 
     fun phaseDisplayConfig(): PhaseDisplayConfig = PhaseDisplayConfig(
         showNowPp = showNowPp,
@@ -66,7 +76,9 @@ class Prefs(context: Context) {
         showNowPpp = showNowPpp,
         showNowPppRange = showNowPppRange,
         showAvgPp = showAvgPp,
+        showAvgPpRange = showAvgPpRange,
         showAvgPpp = showAvgPpp,
+        showAvgPppRange = showAvgPppRange,
     )
 
     companion object {
@@ -79,6 +91,8 @@ class Prefs(context: Context) {
         private const val KEY_SHOW_NOW_PPP = "phase_show_now_ppp"
         private const val KEY_SHOW_NOW_PPP_RANGE = "phase_show_now_ppp_range"
         private const val KEY_SHOW_AVG_PP = "phase_show_avg_pp"
+        private const val KEY_SHOW_AVG_PP_RANGE = "phase_show_avg_pp_range"
         private const val KEY_SHOW_AVG_PPP = "phase_show_avg_ppp"
+        private const val KEY_SHOW_AVG_PPP_RANGE = "phase_show_avg_ppp_range"
     }
 }

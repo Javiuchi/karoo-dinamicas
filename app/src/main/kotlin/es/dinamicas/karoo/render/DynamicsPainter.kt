@@ -90,14 +90,7 @@ object DynamicsPainter {
 
     fun anglesText(a: Angles?): String = a?.let { "${it.start.roundToInt()}°–${it.end.roundToInt()}°" } ?: "—"
 
-    private fun phaseLabelText(prefix: String, a: Angles?, showRange: Boolean): String {
-        if (a == null) return "$prefix —"
-        return if (showRange) {
-            "$prefix ${deg(a.arc)} (${a.start.roundToInt()}°–${a.end.roundToInt()}°)"
-        } else {
-            "$prefix ${deg(a.arc)}"
-        }
-    }
+    private fun rangeParensText(a: Angles?): String = a?.let { "(${it.start.roundToInt()}°–${it.end.roundToInt()}°)" } ?: "(—)"
 
     fun mmText(v: Double?): String =
         v?.let { String.format(Locale.US, "%+d mm", it.roundToInt()).replace('-', '−') } ?: "— mm"
@@ -220,11 +213,18 @@ object DynamicsPainter {
         }
     }
 
+    private data class DualColLine(
+        val left: String,
+        val right: String,
+        val color: Int,
+        val isSubRange: Boolean,
+    )
+
     /**
      * Campo de fase de potencia configurable:
-     * - Arriba: textos instantáneos activos (FP / P y su rango inicio-fin opcional).
-     * - Centro: círculos I y D, que ganan tamaño si se ocultan bloques de texto.
-     * - Abajo: medias activas (Med FP / Med P).
+     * - Arriba: FP y P instantáneos, con su rango (inicio°–fin°) en una línea inmediatamente debajo.
+     * - Centro: círculos I y D adaptados al espacio disponible (más compactos en 4 filas, mayores en 6 filas).
+     * - Abajo: Med FP y Med P, también con su rango (inicio°–fin°) debajo de cada uno.
      */
     fun drawPhaseField(
         c: Canvas,
@@ -237,89 +237,101 @@ object DynamicsPainter {
         val nowSnap = state.now
         val ride = state.ride
 
-        val nowLines = buildList {
+        val topLines = buildList {
             if (config.showNowPp) {
-                add(
-                    Triple(
-                        phaseLabelText("FP", nowSnap.ppLeft, config.showNowPpRange),
-                        phaseLabelText("FP", nowSnap.ppRight, config.showNowPpRange),
-                        theme.phase,
-                    ),
-                )
+                add(DualColLine("FP ${deg(nowSnap.ppLeft?.arc)}", "FP ${deg(nowSnap.ppRight?.arc)}", theme.phase, isSubRange = false))
+                if (config.showNowPpRange) {
+                    add(DualColLine(rangeParensText(nowSnap.ppLeft), rangeParensText(nowSnap.ppRight), theme.phase, isSubRange = true))
+                }
             }
             if (config.showNowPpp) {
-                add(
-                    Triple(
-                        phaseLabelText("P", nowSnap.pppLeft, config.showNowPppRange),
-                        phaseLabelText("P", nowSnap.pppRight, config.showNowPppRange),
-                        theme.peak,
-                    ),
-                )
+                add(DualColLine("P ${deg(nowSnap.pppLeft?.arc)}", "P ${deg(nowSnap.pppRight?.arc)}", theme.peak, isSubRange = false))
+                if (config.showNowPppRange) {
+                    add(DualColLine(rangeParensText(nowSnap.pppLeft), rangeParensText(nowSnap.pppRight), theme.peak, isSubRange = true))
+                }
             }
         }
 
-        val avgLines = buildList {
+        val botLines = buildList {
             if (config.showAvgPp) {
-                add(
-                    Pair(
-                        "Med FP ${deg(ride?.ppLeft?.arc)}",
-                        "Med FP ${deg(ride?.ppRight?.arc)}",
-                    ),
-                )
+                add(DualColLine("Med FP ${deg(ride?.ppLeft?.arc)}", "Med FP ${deg(ride?.ppRight?.arc)}", theme.quiet, isSubRange = false))
+                if (config.showAvgPpRange) {
+                    add(DualColLine(rangeParensText(ride?.ppLeft), rangeParensText(ride?.ppRight), theme.quiet, isSubRange = true))
+                }
             }
             if (config.showAvgPpp) {
-                add(
-                    Pair(
-                        "Med P ${deg(ride?.pppLeft?.arc)}",
-                        "Med P ${deg(ride?.pppRight?.arc)}",
-                    ),
-                )
+                add(DualColLine("Med P ${deg(ride?.pppLeft?.arc)}", "Med P ${deg(ride?.pppRight?.arc)}", theme.quiet, isSubRange = false))
+                if (config.showAvgPppRange) {
+                    add(DualColLine(rangeParensText(ride?.pppLeft), rangeParensText(ride?.pppRight), theme.quiet, isSubRange = true))
+                }
             }
         }
 
         val halfW = area.width() / 2f
-        val colTextMaxW = max(24f, halfW * 0.94f)
-        val totalH = area.height()
+        val colTextMaxW = max(24f, halfW * 0.88f)
 
-        val measureP = makeTextPaint(theme.text, 10f, bold = true, condensed = false)
-        val allNowStrings = nowLines.flatMap { listOf(it.first, it.second) }
-        val allAvgStrings = avgLines.flatMap { listOf(it.first, it.second) }
+        // Mantener los tamaños de texto bien legibles sin encogerlos por ancho
+        val nowMainSize = fitTextSize(
+            desiredPx = textPx * 0.86f,
+            minPx = 14f,
+            text = "FP 188°",
+            maxWidth = colTextMaxW,
+            bold = true,
+            condensed = false,
+        )
+        val nowSubSize = fitTextSize(
+            desiredPx = nowMainSize * 0.84f,
+            minPx = 13f,
+            text = "(359°–199°)",
+            maxWidth = colTextMaxW,
+            bold = true,
+            condensed = false,
+        )
 
-        val maxNowW = allNowStrings.maxOfOrNull { measureP.measureText(it) } ?: 0f
-        val maxAvgW = allAvgStrings.maxOfOrNull { measureP.measureText(it) } ?: 0f
+        val avgMainSize = fitTextSize(
+            desiredPx = nowMainSize * 0.78f,
+            minPx = 13f,
+            text = "Med FP 188°",
+            maxWidth = colTextMaxW,
+            bold = true,
+            condensed = false,
+        )
+        val avgSubSize = fitTextSize(
+            desiredPx = avgMainSize * 0.88f,
+            minPx = 12f,
+            text = "(359°–199°)",
+            maxWidth = colTextMaxW,
+            bold = true,
+            condensed = false,
+        )
 
-        val desiredNowSize = min(textPx * 0.86f, totalH * 0.084f)
-        val nowSize = if (maxNowW > 0f && desiredNowSize * (maxNowW / 10f) > colTextMaxW) {
-            max(10f, colTextMaxW * 10f / maxNowW)
-        } else if (nowLines.isNotEmpty()) {
-            max(12f, desiredNowSize)
-        } else {
-            0f
+        fun heightOfLines(lines: List<DualColLine>, mainSz: Float, subSz: Float): Float {
+            if (lines.isEmpty()) return 0f
+            var total = 0f
+            for (i in lines.indices) {
+                val line = lines[i]
+                val sz = if (line.isSubRange) subSz else mainSz
+                if (i == 0) {
+                    total += sz * 0.92f
+                } else {
+                    val gapFactor = if (line.isSubRange) 1.04f else 1.24f
+                    total += sz * gapFactor
+                }
+            }
+            return total
         }
 
-        val desiredAvgSize = min((if (nowSize > 0f) nowSize else textPx * 0.86f) * 0.76f, totalH * 0.066f)
-        val avgSize = if (maxAvgW > 0f && desiredAvgSize * (maxAvgW / 10f) > colTextMaxW) {
-            max(10f, colTextMaxW * 10f / maxAvgW)
-        } else if (avgLines.isNotEmpty()) {
-            max(10f, desiredAvgSize)
-        } else {
-            0f
-        }
+        val topGapFromTitle = if (topLines.isNotEmpty()) max(8f, nowMainSize * 0.45f) else max(4f, textPx * 0.20f)
+        val botMarginFromBottom = if (botLines.isNotEmpty()) max(12f, avgMainSize * 0.75f) else max(6f, textPx * 0.25f)
 
-        val lineStepNow = if (nowLines.isNotEmpty()) nowSize * 1.12f else 0f
-        val lineStepAvg = if (avgLines.isNotEmpty()) avgSize * 1.24f else 0f
+        val topTextH = heightOfLines(topLines, nowMainSize, nowSubSize)
+        val botTextH = heightOfLines(botLines, avgMainSize, avgSubSize)
 
-        val topGapFromTitle = if (nowLines.isNotEmpty()) max(12f, nowSize * 0.65f) else max(4f, textPx * 0.20f)
-        val botMarginFromBottom = if (avgLines.isNotEmpty()) max(16f, avgSize * 0.95f) else max(6f, textPx * 0.25f)
+        val topGapToCrank = if (topLines.isNotEmpty()) max(6f, nowMainSize * 0.30f) else 0f
+        val botGapToCrank = if (botLines.isNotEmpty()) max(6f, avgMainSize * 0.30f) else 0f
 
-        val topBlockH = if (nowLines.isNotEmpty()) topGapFromTitle + lineStepNow * nowLines.size else topGapFromTitle
-        val botBlockH = if (avgLines.isNotEmpty()) lineStepAvg * (avgLines.size - 1) + avgSize + botMarginFromBottom else botMarginFromBottom
-
-        val topGapToCrank = if (nowLines.isNotEmpty()) max(7f, nowSize * 0.38f) else 0f
-        val botGapToCrank = if (avgLines.isNotEmpty()) max(5f, avgSize * 0.28f) else 0f
-
-        val graphTop = area.top + topBlockH + topGapToCrank
-        val graphBottom = area.bottom - botBlockH - botGapToCrank
+        val graphTop = area.top + topGapFromTitle + topTextH + topGapToCrank
+        val graphBottom = area.bottom - botMarginFromBottom - botTextH - botGapToCrank
         val availH = graphBottom - graphTop
 
         if (availH < 24f) {
@@ -330,25 +342,32 @@ object DynamicsPainter {
         val cxL = area.left + halfW * 0.5f
         val cxR = area.left + halfW * 1.5f
 
-        var yTop = area.top + topGapFromTitle + nowSize * 0.92f
-        for ((leftTxt, rightTxt, col) in nowLines) {
-            c.drawText(leftTxt, cxL, yTop, makeTextPaint(col, nowSize, bold = true, condensed = false))
-            c.drawText(rightTxt, cxR, yTop, makeTextPaint(col, nowSize, bold = true, condensed = false))
-            yTop += lineStepNow
+        if (topLines.isNotEmpty()) {
+            var y = area.top + topGapFromTitle
+            for (i in topLines.indices) {
+                val line = topLines[i]
+                val sz = if (line.isSubRange) nowSubSize else nowMainSize
+                y += if (i == 0) sz * 0.92f else sz * (if (line.isSubRange) 1.04f else 1.24f)
+                c.drawText(line.left, cxL, y, makeTextPaint(line.color, sz, bold = true, condensed = false))
+                c.drawText(line.right, cxR, y, makeTextPaint(line.color, sz, bold = true, condensed = false))
+            }
         }
 
-        val r = max(10f, min(halfW * 0.36f, availH * 0.44f))
+        // En 4 filas availH es menor y el círculo se reduce lo necesario; en 6 filas crece a tamaño mayor
+        val r = max(10f, min(halfW * 0.38f, availH * 0.45f))
         val cy = (graphTop + graphBottom) * 0.5f
 
         drawSingleCrankSlot(c, area.left, graphTop, halfW, availH, cxL, cy, r, nowSnap.ppLeft, nowSnap.pppLeft, "I", theme, textPx, showAngles = false)
         drawSingleCrankSlot(c, area.left + halfW, graphTop, halfW, availH, cxR, cy, r, nowSnap.ppRight, nowSnap.pppRight, "D", theme, textPx, showAngles = false)
 
-        if (avgLines.isNotEmpty()) {
-            var yBot = area.bottom - botMarginFromBottom - avgSize * (avgLines.size - 1) * 1.24f
-            for ((leftAvg, rightAvg) in avgLines) {
-                c.drawText(leftAvg, cxL, yBot, makeTextPaint(theme.quiet, avgSize, bold = true, condensed = false))
-                c.drawText(rightAvg, cxR, yBot, makeTextPaint(theme.quiet, avgSize, bold = true, condensed = false))
-                yBot += lineStepAvg
+        if (botLines.isNotEmpty()) {
+            var y = area.bottom - botMarginFromBottom - botTextH
+            for (i in botLines.indices) {
+                val line = botLines[i]
+                val sz = if (line.isSubRange) avgSubSize else avgMainSize
+                y += if (i == 0) sz * 0.92f else sz * (if (line.isSubRange) 1.04f else 1.24f)
+                c.drawText(line.left, cxL, y, makeTextPaint(line.color, sz, bold = true, condensed = false))
+                c.drawText(line.right, cxR, y, makeTextPaint(line.color, sz, bold = true, condensed = false))
             }
         }
     }
