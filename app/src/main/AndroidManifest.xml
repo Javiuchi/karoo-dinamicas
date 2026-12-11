@@ -34,7 +34,15 @@
             android:exported="false" />
 
         <activity
-            android:name="es.dinamicas.karoo.ui.FieldSettingsActivity"
+            android:name="es.dinamicas.karoo.ui.PhaseFieldsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="es.dinamicas.karoo.ui.WarningsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="es.dinamicas.karoo.ui.ActivitiesActivity"
             android:exported="false" />
 
         <service

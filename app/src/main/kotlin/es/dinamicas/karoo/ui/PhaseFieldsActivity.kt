@@ -27,7 +27,6 @@ class PhaseFieldsActivity : Activity() {
             ),
         )
 
-        // 1. Gráficos visuales
         root.addFull(sectionText("Gráficos de bielas"))
         root.addFull(
             optionBlock(
@@ -38,7 +37,6 @@ class PhaseFieldsActivity : Activity() {
             ),
         )
 
-        // 2. Fase de potencia general (FP): primero instantáneos, luego medias
         root.addFull(sectionText("Fase de potencia general (FP)"))
         root.addFull(subSectionText("Datos instantáneos (en tiempo real)"))
         root.addFull(
@@ -76,7 +74,6 @@ class PhaseFieldsActivity : Activity() {
             ),
         )
 
-        // 3. Fase de potencia pico (P): primero instantáneos, luego medias
         root.addFull(sectionText("Fase de potencia pico (P)"))
         root.addFull(subSectionText("Datos instantáneos (en tiempo real)"))
         root.addFull(

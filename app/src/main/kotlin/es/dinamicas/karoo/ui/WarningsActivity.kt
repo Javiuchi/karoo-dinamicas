@@ -108,7 +108,7 @@ class WarningsActivity : Activity() {
                 quiet = true,
             ).apply {
                 setPadding(0, dpi(12), 0, dpi(8))
-                setLineSpacing(dp(2f), 1.15f)
+                setLineSpacing(dpi(2).toFloat(), 1.15f)
             },
         )
 
