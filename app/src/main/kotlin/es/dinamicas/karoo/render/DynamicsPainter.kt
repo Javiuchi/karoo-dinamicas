@@ -326,12 +326,20 @@ object DynamicsPainter {
             return total
         }
 
-        fun drawLineList(lines: List<DualColLine>, startY: Float, mainSz: Float, subSz: Float) {
+        fun drawLineList(
+            lines: List<DualColLine>,
+            startY: Float,
+            mainSz: Float,
+            subSz: Float,
+            firstLineFactor: Float = 0.92f,
+            subGapFactor: Float = 1.04f,
+            mainGapFactor: Float = 1.24f,
+        ) {
             var y = startY
             for (i in lines.indices) {
                 val line = lines[i]
                 val sz = if (line.isSubRange) subSz else mainSz
-                y += if (i == 0) sz * 0.92f else sz * (if (line.isSubRange) 1.04f else 1.24f)
+                y += if (i == 0) sz * firstLineFactor else sz * (if (line.isSubRange) subGapFactor else mainGapFactor)
                 c.drawText(line.left, cxL, y, makeTextPaint(line.color, sz, bold = true, condensed = false))
                 c.drawText(line.right, cxR, y, makeTextPaint(line.color, sz, bold = true, condensed = false))
             }
@@ -353,25 +361,101 @@ object DynamicsPainter {
         val canDrawMeaningfulCranks = config.showCranks && availH >= minMeaningfulRadius * 2.1f
 
         if (!canDrawMeaningfulCranks) {
+            val compactNowMain = fitTextSize(
+                desiredPx = nowMainSize * 0.88f,
+                minPx = 14f,
+                text = "FP 188°",
+                maxWidth = colTextMaxW,
+                bold = true,
+                condensed = false,
+            )
+            val compactNowSub = fitTextSize(
+                desiredPx = compactNowMain * 0.82f,
+                minPx = 12f,
+                text = "(359°–199°)",
+                maxWidth = colTextMaxW,
+                bold = true,
+                condensed = false,
+            )
+            val compactAvgMain = fitTextSize(
+                desiredPx = compactNowMain * 0.82f,
+                minPx = 13f,
+                text = "Med FP 188°",
+                maxWidth = colTextMaxW,
+                bold = true,
+                condensed = false,
+            )
+            val compactAvgSub = fitTextSize(
+                desiredPx = compactAvgMain * 0.84f,
+                minPx = 11f,
+                text = "(359°–199°)",
+                maxWidth = colTextMaxW,
+                bold = true,
+                condensed = false,
+            )
+
+            fun compactLinesHeight(lines: List<DualColLine>, mainSz: Float, subSz: Float): Float {
+                if (lines.isEmpty()) return 0f
+                var total = 0f
+                for (i in lines.indices) {
+                    val line = lines[i]
+                    val sz = if (line.isSubRange) subSz else mainSz
+                    total += if (i == 0) sz * 0.88f else sz * (if (line.isSubRange) 0.98f else 1.14f)
+                }
+                return total
+            }
+
+            val compactTopGap = if (topLines.isNotEmpty()) max(4f, compactNowMain * 0.22f) else max(4f, textPx * 0.15f)
+            val compactBotPad = if (botLines.isNotEmpty()) max(6f, compactAvgMain * 0.35f) else max(4f, textPx * 0.15f)
+            val compactTopH = compactLinesHeight(topLines, compactNowMain, compactNowSub)
+            val compactBotH = compactLinesHeight(botLines, compactAvgMain, compactAvgSub)
+
+            val topBlockTop = area.top + compactTopGap
+            val topBlockBottom = topBlockTop + compactTopH
+            val botBlockBottom = area.bottom - compactBotPad
+            val botBlockTop = botBlockBottom - compactBotH
+
             val hasBothBlocks = topLines.isNotEmpty() && botLines.isNotEmpty()
             if (hasBothBlocks) {
-                val topEndY = area.top + topGapFromTitle + topTextH
-                val botStartY = area.bottom - botMarginFromBottom - botTextH
-                val midY = ((topEndY + botStartY) * 0.5f).coerceIn(topEndY + 4f, botStartY - 4f)
-                val linePadX = area.width() * 0.07f
+                val minDividerPad = max(5f, compactNowSub * 0.36f)
+                val midY = ((topBlockBottom + botBlockTop) * 0.5f).coerceIn(
+                    topBlockBottom + minDividerPad,
+                    botBlockTop - minDividerPad,
+                )
+                val linePadX = area.width() * 0.10f
+                val dividerPaint = makeStrokePaint(theme.grid, 1.2f).apply {
+                    alpha = 185
+                }
                 c.drawLine(
                     area.left + linePadX,
                     midY,
                     area.right - linePadX,
                     midY,
-                    makeStrokePaint(theme.grid, max(1.8f, textPx * 0.075f)),
+                    dividerPaint,
                 )
             }
+
             if (topLines.isNotEmpty()) {
-                drawLineList(topLines, area.top + topGapFromTitle, nowMainSize, nowSubSize)
+                drawLineList(
+                    lines = topLines,
+                    startY = topBlockTop,
+                    mainSz = compactNowMain,
+                    subSz = compactNowSub,
+                    firstLineFactor = 0.88f,
+                    subGapFactor = 0.98f,
+                    mainGapFactor = 1.14f,
+                )
             }
             if (botLines.isNotEmpty()) {
-                drawLineList(botLines, area.bottom - botMarginFromBottom - botTextH, avgMainSize, avgSubSize)
+                drawLineList(
+                    lines = botLines,
+                    startY = botBlockTop,
+                    mainSz = compactAvgMain,
+                    subSz = compactAvgSub,
+                    firstLineFactor = 0.88f,
+                    subGapFactor = 0.98f,
+                    mainGapFactor = 1.14f,
+                )
             }
             return
         }
@@ -390,6 +474,7 @@ object DynamicsPainter {
             drawLineList(botLines, area.bottom - botMarginFromBottom - botTextH, avgMainSize, avgSubSize)
         }
     }
+
     /**
      * Plataforma del pedal vista desde arriba con el punto de apoyo (PCO) instantáneo.
      * Etiquetas superiores muy próximas al gráfico sin tocarlo, textos inferiores separados del gráfico
