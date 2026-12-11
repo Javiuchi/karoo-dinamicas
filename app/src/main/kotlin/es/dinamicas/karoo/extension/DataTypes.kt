@@ -129,7 +129,6 @@ class GraphicDynamicsType(
 fun dinamicasTypes(context: Context, extension: String): List<DataTypeImpl> {
     fun num(id: String, f: (LiveState) -> Double?) = NumericDynamicsType(context, extension, id, f)
     return listOf(
-        GraphicDynamicsType(extension, "dinamicas", FieldKind.FULL),
         GraphicDynamicsType(extension, "fase-potencia", FieldKind.PHASE),
         GraphicDynamicsType(extension, "pco", FieldKind.PCO),
         GraphicDynamicsType(extension, "posicion", FieldKind.POSITION),

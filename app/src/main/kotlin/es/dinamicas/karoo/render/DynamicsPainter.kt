@@ -1,4 +1,4 @@
-// v2.7 - layout posición compacto con ciclista junto al título y "veces" explícito
+// v2.8 - silueta de bicicleta centrada en la franja intermedia de posición
 package es.dinamicas.karoo.render
 
 import android.graphics.Bitmap
@@ -942,16 +942,19 @@ object DynamicsPainter {
         val contentW = max(24f, rect.width() - padX * 2f)
         val h = rect.height()
 
-        // Palabra de postura compacta (la bici va arriba a la derecha del título POSICIÓN)
+        // Franja superior con postura centrada y silueta de bicicleta bajada a la derecha
+        val iconW = min(contentW * 0.25f, max(24f, h * 0.18f))
+        val iconH = min(iconW * 0.72f, max(18f, h * 0.16f))
+        val wordMaxW = max(24f, contentW - iconW * 2.15f)
         val postureSize = fitTextSize(
-            desiredPx = min(h * 0.20f, max(13f, textPx * 0.68f)),
+            desiredPx = min(h * 0.19f, max(13f, textPx * 0.68f)),
             minPx = 11.5f,
             text = postureWord,
-            maxWidth = contentW,
+            maxWidth = wordMaxW,
             bold = true,
             condensed = false,
         )
-        val postureRowH = postureSize * 1.05f
+        val postureRowH = max(postureSize * 1.15f, iconH + max(4f, h * 0.02f))
 
         // Barra única de reparto acumulado (Sentado vs. De pie)
         val barH = if (hasSessionData) max(8f, min(14f, h * 0.095f)) else 0f
@@ -959,7 +962,7 @@ object DynamicsPainter {
         val barGapBot = if (hasSessionData) max(4f, h * 0.03f) else 0f
 
         // Bloque inferior de métricas adaptado a cajas de 3 o 4 filas sin perder la línea inferior
-        val topPad = max(2f, h * 0.015f)
+        val topPad = max(4f, h * 0.025f)
         val botPad = max(3f, h * 0.02f)
         val metricsAreaH = max(28f, h - (topPad + postureRowH + barGapTop + barH + barGapBot + botPad))
         val colGap = max(6f, contentW * 0.03f)
@@ -1010,14 +1013,22 @@ object DynamicsPainter {
 
         var cursorY = rect.top + topPad
 
-        // 1. Postura actual centrada y más compacta
-        val wordY = cursorY + postureSize * 0.88f
+        // 1. Postura actual centrada + silueta de bicicleta bajada a la derecha
+        val headerRowRect = RectF(rect.left + padX, cursorY, rect.right - padX, cursorY + postureRowH)
+        val wordY = headerRowRect.centerY() + postureSize * 0.35f
         c.drawText(
             postureWord,
-            rect.centerX(),
+            headerRowRect.centerX(),
             wordY,
             makeTextPaint(postureColor, postureSize, bold = true, condensed = false, align = Paint.Align.CENTER),
         )
+        val iconRect = RectF(
+            headerRowRect.right - iconW,
+            headerRowRect.centerY() - iconH * 0.35f,
+            headerRowRect.right,
+            headerRowRect.centerY() + iconH * 0.65f,
+        )
+        drawRoadCyclistIcon(c, iconRect, standing = standing, color = postureColor, gridColor = theme.grid)
         cursorY += postureRowH + barGapTop
 
         // 2. Barra única de proporción acumulada (Sentado en theme.seated / De pie en theme.standing)
@@ -1223,24 +1234,6 @@ object DynamicsPainter {
             FieldKind.POSITION -> "POSICIÓN" to "POSICIÓN"
         }
         val top = title(c, titleText, shortTitle, w, theme, textPx)
-        if (kind == FieldKind.POSITION) {
-            val pos = state.now.position
-            val standing = pos?.isStanding == true
-            val iconColor = when {
-                pos == null -> theme.quiet
-                standing -> theme.standing
-                else -> theme.seated
-            }
-            val iconH = max(14f, top * 0.98f)
-            val iconW = min(w * 0.28f, iconH * 1.45f)
-            val iconRect = RectF(
-                w * 0.97f - iconW,
-                max(1f, (top - iconH) * 0.5f),
-                w * 0.97f,
-                max(1f, (top - iconH) * 0.5f) + iconH,
-            )
-            drawRoadCyclistIcon(c, iconRect, standing = standing, color = iconColor, gridColor = theme.grid)
-        }
         val area = RectF(0f, top, w, h)
         val msg = statusMessage(state.status)
         if (msg != null) {

@@ -4,8 +4,6 @@
     <string name="app_name_v2">Dinámicas v2</string>
     <string name="extension_name">Dinámicas v2</string>
 
-    <string name="dt_dinamicas">Dinámicas (completo)</string>
-    <string name="dt_dinamicas_desc">Fase de potencia y PCO de ambas piernas (rec.: caja grande, 5-6 filas)</string>
     <string name="dt_fase">Fase de potencia</string>
     <string name="dt_fase_desc">Arcos de fase de potencia y pico, izq. y der. (rec.: caja grande, 4-6 filas)</string>
     <string name="dt_pco">PCO</string>

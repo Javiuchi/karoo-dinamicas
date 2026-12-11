@@ -6,8 +6,7 @@
     scansDevices="false"
     fitFile="true">
 
-    <!-- Campos gráficos (estilo Garmin Edge / Garmin Connect) -->
-    <DataType typeId="dinamicas" displayName="@string/dt_dinamicas" description="@string/dt_dinamicas_desc" graphical="true" icon="@drawable/ic_dinamicas" />
+    <!-- Campos gráficos -->
     <DataType typeId="fase-potencia" displayName="@string/dt_fase" description="@string/dt_fase_desc" graphical="true" icon="@drawable/ic_fase" />
     <DataType typeId="pco" displayName="@string/dt_pco" description="@string/dt_pco_desc" graphical="true" icon="@drawable/ic_pco" />
     <DataType typeId="posicion" displayName="@string/dt_posicion" description="@string/dt_posicion_desc" graphical="true" icon="@drawable/ic_posicion" />
