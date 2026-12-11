@@ -1,4 +1,4 @@
-// v2.10 - mayor separación vertical entre la bicicleta y la barra en cajas compactas
+// v2.11 - bicicleta enmarcada en el hueco de dos líneas entre POSICIÓN y SENTADO
 package es.dinamicas.karoo.render
 
 import android.graphics.Bitmap
@@ -943,21 +943,20 @@ object DynamicsPainter {
         val h = rect.height()
         val compactBox = h < textPx * 5.2f
 
-        // Franja superior con postura centrada y silueta separada con holgura de la barra
-        val iconH = min(max(20f, h * 0.17f), if (compactBox) 28f else 44f)
-        val iconW = min(contentW * 0.25f, iconH * 1.42f)
-        val wordMaxW = max(24f, contentW - iconW * 2.1f)
+        // Franja superior de dos líneas de alto: postura a la izquierda/centro y bicicleta a la derecha
         val postureSize = fitTextSize(
             desiredPx = min(h * 0.18f, max(13f, textPx * 0.66f)),
             minPx = 11.5f,
             text = postureWord,
-            maxWidth = wordMaxW,
+            maxWidth = contentW * 0.68f,
             bold = true,
             condensed = false,
         )
-        val postureRowH = max(postureSize * 1.18f, iconH + max(4f, h * 0.02f))
+        val twoLineBandH = max(postureSize * 1.85f, min(h * 0.28f, if (compactBox) 42f else 56f))
+        val iconH = min(twoLineBandH * 0.78f, if (compactBox) 30f else 44f)
+        val iconW = min(contentW * 0.27f, iconH * 1.42f)
 
-        // Barra única de reparto acumulado (Sentado vs. De pie) con margen claro bajo el icono
+        // Barra única de reparto acumulado (Sentado vs. De pie) con margen claro bajo la franja de dos líneas
         val barH = if (hasSessionData) max(7f, min(if (compactBox) 10f else 14f, h * 0.082f)) else 0f
         val barGapTop = if (compactBox) max(6f, h * 0.035f) else max(5f, h * 0.025f)
         val barGapBot = if (hasSessionData) {
@@ -967,7 +966,7 @@ object DynamicsPainter {
         // Bloque inferior de métricas adaptado a cajas compactas o amplias sin perder la línea inferior
         val topPad = if (compactBox) max(2f, h * 0.012f) else max(4f, h * 0.025f)
         val botPad = if (compactBox) max(2f, h * 0.012f) else max(3f, h * 0.02f)
-        val metricsAreaH = max(28f, h - (topPad + postureRowH + barGapTop + barH + barGapBot + botPad))
+        val metricsAreaH = max(28f, h - (topPad + twoLineBandH + barGapTop + barH + barGapBot + botPad))
         val colGap = max(6f, contentW * 0.03f)
         val colW = (contentW - colGap) * 0.5f
 
@@ -1016,24 +1015,25 @@ object DynamicsPainter {
 
         var cursorY = rect.top + topPad
 
-        // 1. Postura actual centrada + silueta de bicicleta con margen claro respecto a la barra
-        val headerRowRect = RectF(rect.left + padX, cursorY, rect.right - padX, cursorY + postureRowH)
-        val wordY = headerRowRect.centerY() + postureSize * 0.35f
+        // 1. Franja de dos líneas: postura actual y bicicleta enmarcada a la derecha
+        val bandRect = RectF(rect.left + padX, cursorY, rect.right - padX, cursorY + twoLineBandH)
+        val textZoneRight = bandRect.right - iconW - max(6f, contentW * 0.02f)
+        val textZoneCenterX = (bandRect.left + textZoneRight) * 0.5f
+        val wordY = bandRect.centerY() + postureSize * 0.35f
         c.drawText(
             postureWord,
-            headerRowRect.centerX(),
+            textZoneCenterX,
             wordY,
             makeTextPaint(postureColor, postureSize, bold = true, condensed = false, align = Paint.Align.CENTER),
         )
-        val iconBottomOffset = if (compactBox) 0.58f else 0.52f
         val iconRect = RectF(
-            headerRowRect.right - iconW,
-            headerRowRect.centerY() - iconH * (1f - iconBottomOffset),
-            headerRowRect.right,
-            headerRowRect.centerY() + iconH * iconBottomOffset,
+            bandRect.right - iconW,
+            bandRect.centerY() - iconH * 0.5f,
+            bandRect.right,
+            bandRect.centerY() + iconH * 0.5f,
         )
         drawRoadCyclistIcon(c, iconRect, standing = standing, color = postureColor, gridColor = theme.grid)
-        cursorY += postureRowH + barGapTop
+        cursorY += twoLineBandH + barGapTop
 
         // 2. Barra única de proporción acumulada (Sentado en theme.seated / De pie en theme.standing)
         if (hasSessionData && barH > 0f) {
