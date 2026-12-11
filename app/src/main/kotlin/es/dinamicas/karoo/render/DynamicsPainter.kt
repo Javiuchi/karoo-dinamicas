@@ -163,6 +163,7 @@ object DynamicsPainter {
         c: Canvas, cx: Float, cy: Float, r: Float,
         pp: Angles?, ppp: Angles?, label: String, theme: Theme, textPx: Float,
         showAngles: Boolean = true, maxTextWidth: Float = r * 2.8f,
+        ppWarning: Boolean = false, pppWarning: Boolean = false,
     ) {
         val safeR = max(10f, r)
         val trackW = max(2f, safeR * 0.11f)
@@ -197,12 +198,13 @@ object DynamicsPainter {
             val w = max(3.2f, min(safeR * 0.17f, maxBand * 0.78f))
             val arcR = max(2.5f, bandOuter - w * 0.5f)
             val oval = RectF(cx - arcR, cy - arcR, cx + arcR, cy + arcR)
+            val ppColor = if (ppWarning) theme.warning else theme.phase
             c.drawArc(
                 oval,
                 (it.start - 90.0).toFloat(),
                 max(2.0, it.arc).toFloat(),
                 false,
-                makeStrokePaint(theme.phase, w),
+                makeStrokePaint(ppColor, w),
             )
         }
 
@@ -211,12 +213,13 @@ object DynamicsPainter {
             val w = max(3.2f, min(safeR * 0.17f, innerMax * 0.36f))
             val arcRi = max(2.5f, innerMax - w * 0.5f)
             val oval = RectF(cx - arcRi, cy - arcRi, cx + arcRi, cy + arcRi)
+            val pppColor = if (pppWarning) theme.warning else theme.peak
             c.drawArc(
                 oval,
                 (it.start - 90.0).toFloat(),
                 max(2.0, it.arc).toFloat(),
                 false,
-                makeStrokePaint(theme.peak, w),
+                makeStrokePaint(pppColor, w),
             )
         }
 
@@ -232,8 +235,8 @@ object DynamicsPainter {
             val pkSize = fitTextSize(min(textPx * 0.68f, safeR * 0.40f), 11f, peak, maxTextWidth, bold = true, condensed = false)
 
             val y1 = cy + safeR + trackW * 0.5f + apSize * 1.12f
-            c.drawText(angles, cx, y1, makeTextPaint(theme.text, apSize, bold = true, condensed = false))
-            c.drawText(peak, cx, y1 + pkSize * 1.18f, makeTextPaint(theme.peak, pkSize, bold = true, condensed = false))
+            c.drawText(angles, cx, y1, makeTextPaint(if (ppWarning) theme.warning else theme.text, apSize, bold = true, condensed = false))
+            c.drawText(peak, cx, y1 + pkSize * 1.18f, makeTextPaint(if (pppWarning) theme.warning else theme.peak, pkSize, bold = true, condensed = false))
         }
     }
 
@@ -268,25 +271,50 @@ object DynamicsPainter {
             nowSnap.ppLeft,
             WarningThresholds.STANDARD_PP_MIN_DEG,
             WarningThresholds.STANDARD_PP_MAX_DEG,
-            thresholds.ppTolerancePct,
+            thresholds.ppLeftTolerancePct,
         )
         val ppRightWarn = isArcOutOfStandardRange(
             nowSnap.ppRight,
             WarningThresholds.STANDARD_PP_MIN_DEG,
             WarningThresholds.STANDARD_PP_MAX_DEG,
-            thresholds.ppTolerancePct,
+            thresholds.ppRightTolerancePct,
         )
         val pppLeftWarn = isArcOutOfStandardRange(
             nowSnap.pppLeft,
             WarningThresholds.STANDARD_PPP_MIN_DEG,
             WarningThresholds.STANDARD_PPP_MAX_DEG,
-            thresholds.pppTolerancePct,
+            thresholds.pppLeftTolerancePct,
         )
         val pppRightWarn = isArcOutOfStandardRange(
             nowSnap.pppRight,
             WarningThresholds.STANDARD_PPP_MIN_DEG,
             WarningThresholds.STANDARD_PPP_MAX_DEG,
-            thresholds.pppTolerancePct,
+            thresholds.pppRightTolerancePct,
+        )
+
+        val avgPpLeftWarn = isArcOutOfStandardRange(
+            ride?.ppLeft,
+            WarningThresholds.STANDARD_PP_MIN_DEG,
+            WarningThresholds.STANDARD_PP_MAX_DEG,
+            thresholds.ppLeftTolerancePct,
+        )
+        val avgPpRightWarn = isArcOutOfStandardRange(
+            ride?.ppRight,
+            WarningThresholds.STANDARD_PP_MIN_DEG,
+            WarningThresholds.STANDARD_PP_MAX_DEG,
+            thresholds.ppRightTolerancePct,
+        )
+        val avgPppLeftWarn = isArcOutOfStandardRange(
+            ride?.pppLeft,
+            WarningThresholds.STANDARD_PPP_MIN_DEG,
+            WarningThresholds.STANDARD_PPP_MAX_DEG,
+            thresholds.pppLeftTolerancePct,
+        )
+        val avgPppRightWarn = isArcOutOfStandardRange(
+            ride?.pppRight,
+            WarningThresholds.STANDARD_PPP_MIN_DEG,
+            WarningThresholds.STANDARD_PPP_MAX_DEG,
+            thresholds.pppRightTolerancePct,
         )
 
         val topLines = buildList {
@@ -310,15 +338,19 @@ object DynamicsPainter {
 
         val botLines = buildList {
             if (config.showAvgPp) {
-                add(DualColLine("Med FP ${deg(ride?.ppLeft?.arc)}", "Med FP ${deg(ride?.ppRight?.arc)}", theme.avgPhase, theme.avgPhase, isSubRange = false))
+                val cL = if (avgPpLeftWarn) theme.warning else theme.avgPhase
+                val cR = if (avgPpRightWarn) theme.warning else theme.avgPhase
+                add(DualColLine("Med FP ${deg(ride?.ppLeft?.arc)}", "Med FP ${deg(ride?.ppRight?.arc)}", cL, cR, isSubRange = false))
                 if (config.showAvgPpRange) {
-                    add(DualColLine(rangeParensText(ride?.ppLeft), rangeParensText(ride?.ppRight), theme.avgPhase, theme.avgPhase, isSubRange = true))
+                    add(DualColLine(rangeParensText(ride?.ppLeft), rangeParensText(ride?.ppRight), cL, cR, isSubRange = true))
                 }
             }
             if (config.showAvgPpp) {
-                add(DualColLine("Med P ${deg(ride?.pppLeft?.arc)}", "Med P ${deg(ride?.pppRight?.arc)}", theme.avgPeak, theme.avgPeak, isSubRange = false))
+                val cL = if (avgPppLeftWarn) theme.warning else theme.avgPeak
+                val cR = if (avgPppRightWarn) theme.warning else theme.avgPeak
+                add(DualColLine("Med P ${deg(ride?.pppLeft?.arc)}", "Med P ${deg(ride?.pppRight?.arc)}", cL, cR, isSubRange = false))
                 if (config.showAvgPppRange) {
-                    add(DualColLine(rangeParensText(ride?.pppLeft), rangeParensText(ride?.pppRight), theme.avgPeak, theme.avgPeak, isSubRange = true))
+                    add(DualColLine(rangeParensText(ride?.pppLeft), rangeParensText(ride?.pppRight), cL, cR, isSubRange = true))
                 }
             }
         }
@@ -519,8 +551,14 @@ object DynamicsPainter {
         val r = max(minMeaningfulRadius, min(halfW * 0.44f, availH * 0.49f))
         val cy = (graphTop + graphBottom) * 0.5f
 
-        drawSingleCrankSlot(c, area.left, graphTop, halfW, availH, cxL, cy, r, nowSnap.ppLeft, nowSnap.pppLeft, "I", theme, textPx, showAngles = false)
-        drawSingleCrankSlot(c, area.left + halfW, graphTop, halfW, availH, cxR, cy, r, nowSnap.ppRight, nowSnap.pppRight, "D", theme, textPx, showAngles = false)
+        drawSingleCrankSlot(
+            c, area.left, graphTop, halfW, availH, cxL, cy, r, nowSnap.ppLeft, nowSnap.pppLeft, "I", theme, textPx,
+            showAngles = false, ppWarning = ppLeftWarn, pppWarning = pppLeftWarn,
+        )
+        drawSingleCrankSlot(
+            c, area.left + halfW, graphTop, halfW, availH, cxR, cy, r, nowSnap.ppRight, nowSnap.pppRight, "D", theme, textPx,
+            showAngles = false, ppWarning = ppRightWarn, pppWarning = pppRightWarn,
+        )
 
         if (botLines.isNotEmpty()) {
             drawLineList(botLines, area.bottom - botMarginFromBottom - botTextH, avgMainSize, avgSubSize)
@@ -604,8 +642,41 @@ object DynamicsPainter {
         )
         if (body.height() < 6f || body.width() < 24f) return
 
+        val nowOutOfRange = isPcoOutOfRange(pcoMm, pcoMaxMm)
+        val avgOutOfRange = isPcoOutOfRange(avgMm, pcoMaxMm)
+
+        val half = body.width() * 0.46f
+        val scale = half / PCO_RANGE_MM
+        fun xFor(mm: Double): Float {
+            val outward = if (isLeft) -1f else 1f
+            val clamped = mm.coerceIn(-PCO_RANGE_MM.toDouble(), PCO_RANGE_MM.toDouble())
+            return body.centerX() + outward * (clamped * scale).toFloat()
+        }
+
         val radius = min(body.height() * 0.32f, body.width() * 0.14f)
         c.drawRoundRect(body, radius, radius, makeFillPaint(theme.surface))
+
+        if (nowOutOfRange && pcoMm != null) {
+            val xDot = xFor(pcoMm)
+            val strokeInset = max(1.8f, body.height() * 0.06f) * 0.5f
+            val leftBound = body.left + strokeInset
+            val rightBound = body.right - strokeInset
+            val topBound = body.top + strokeInset
+            val botBound = body.bottom - strokeInset
+            val centerX = body.centerX()
+            val warnRect = if (xDot >= centerX) {
+                RectF(centerX, topBound, xDot.coerceIn(centerX, rightBound), botBound)
+            } else {
+                RectF(xDot.coerceIn(leftBound, centerX), topBound, centerX, botBound)
+            }
+            if (warnRect.width() > 0.5f && warnRect.height() > 0.5f) {
+                c.save()
+                c.clipRect(leftBound, topBound, rightBound, botBound)
+                c.drawRect(warnRect, makeFillPaint(theme.warning, alpha = 125))
+                c.restore()
+            }
+        }
+
         c.drawRoundRect(
             body,
             radius,
@@ -644,14 +715,6 @@ object DynamicsPainter {
             makeTextPaint(theme.quiet, labelSize, bold = true, condensed = false, align = Paint.Align.CENTER),
         )
 
-        val half = body.width() * 0.46f
-        val scale = half / PCO_RANGE_MM
-        fun xFor(mm: Double): Float {
-            val outward = if (outsideLeft) -1f else 1f
-            val clamped = mm.coerceIn(-PCO_RANGE_MM.toDouble(), PCO_RANGE_MM.toDouble())
-            return body.centerX() + outward * (clamped * scale).toFloat()
-        }
-
         if (hist != null) {
             val maxBin = hist.maxOrNull()?.takeIf { it > 0 }
             if (maxBin != null) {
@@ -678,6 +741,7 @@ object DynamicsPainter {
             val x = xFor(pcoMm)
             val rDot = max(5f, min(body.height() * 0.34f, 9f))
             val dotColor = when {
+                nowOutOfRange -> theme.warning
                 pcoMm > 0.0 -> theme.pcoPos
                 pcoMm < 0.0 -> theme.pcoNeg
                 else -> theme.text
@@ -693,12 +757,12 @@ object DynamicsPainter {
 
         val valueColor = when {
             pcoMm == null -> theme.quiet
-            isPcoOutOfRange(pcoMm, pcoMaxMm) -> theme.warning
+            nowOutOfRange -> theme.warning
             pcoMm > 0.0 -> theme.pcoPos
             pcoMm < 0.0 -> theme.pcoNeg
             else -> theme.text
         }
-        val avgColor = theme.phase
+        val avgColor = if (avgOutOfRange) theme.warning else theme.phase
 
         val nowY = body.bottom + gapPedalToText + valueBaseSize * 0.90f
         val avgY = nowY + avgSize * 1.15f
@@ -881,22 +945,62 @@ object DynamicsPainter {
                 textPx,
                 avgLeft = state.ride?.pcoLeft,
                 avgRight = state.ride?.pcoRight,
-                pcoMaxMm = thresholds.pcoMaxMm,
+                pcoLeftMaxMm = thresholds.pcoLeftMaxMm,
+                pcoRightMaxMm = thresholds.pcoRightMaxMm,
             )
             FieldKind.POSITION -> drawPosition(c, area, nowSnap.position, state.ride, theme, textPx)
             FieldKind.FULL -> drawFull(c, area, nowSnap, theme, textPx, thresholds)
         }
     }
 
-    fun drawCrankPair(c: Canvas, area: RectF, data: Snapshot, theme: Theme, textPx: Float, showAngles: Boolean = true) {
+    fun drawCrankPair(
+        c: Canvas,
+        area: RectF,
+        data: Snapshot,
+        theme: Theme,
+        textPx: Float,
+        showAngles: Boolean = true,
+        thresholds: WarningThresholds = WarningThresholds(),
+    ) {
+        val ppLeftWarn = isArcOutOfStandardRange(
+            data.ppLeft,
+            WarningThresholds.STANDARD_PP_MIN_DEG,
+            WarningThresholds.STANDARD_PP_MAX_DEG,
+            thresholds.ppLeftTolerancePct,
+        )
+        val ppRightWarn = isArcOutOfStandardRange(
+            data.ppRight,
+            WarningThresholds.STANDARD_PP_MIN_DEG,
+            WarningThresholds.STANDARD_PP_MAX_DEG,
+            thresholds.ppRightTolerancePct,
+        )
+        val pppLeftWarn = isArcOutOfStandardRange(
+            data.pppLeft,
+            WarningThresholds.STANDARD_PPP_MIN_DEG,
+            WarningThresholds.STANDARD_PPP_MAX_DEG,
+            thresholds.pppLeftTolerancePct,
+        )
+        val pppRightWarn = isArcOutOfStandardRange(
+            data.pppRight,
+            WarningThresholds.STANDARD_PPP_MIN_DEG,
+            WarningThresholds.STANDARD_PPP_MAX_DEG,
+            thresholds.pppRightTolerancePct,
+        )
+
         val textBlock = if (showAngles) textPx * 0.82f * 1.12f + textPx * 0.68f * 1.18f + 4f else 0f
         val halfW = area.width() / 2f
         val availH = max(14f, area.height() - textBlock)
         val r = max(10f, min(halfW * 0.35f, availH * 0.43f))
         val cy = max(area.top + r + 3f, area.top + availH * 0.50f)
 
-        drawSingleCrankSlot(c, area.left, area.top, halfW, area.height(), area.left + halfW * 0.5f, cy, r, data.ppLeft, data.pppLeft, "I", theme, textPx, showAngles)
-        drawSingleCrankSlot(c, area.left + halfW, area.top, halfW, area.height(), area.left + halfW * 1.5f, cy, r, data.ppRight, data.pppRight, "D", theme, textPx, showAngles)
+        drawSingleCrankSlot(
+            c, area.left, area.top, halfW, area.height(), area.left + halfW * 0.5f, cy, r, data.ppLeft, data.pppLeft, "I", theme, textPx,
+            showAngles, ppWarning = ppLeftWarn, pppWarning = pppLeftWarn,
+        )
+        drawSingleCrankSlot(
+            c, area.left + halfW, area.top, halfW, area.height(), area.left + halfW * 1.5f, cy, r, data.ppRight, data.pppRight, "D", theme, textPx,
+            showAngles, ppWarning = ppRightWarn, pppWarning = pppRightWarn,
+        )
     }
 
     private fun drawSingleCrankSlot(
@@ -914,10 +1018,12 @@ object DynamicsPainter {
         theme: Theme,
         textPx: Float,
         showAngles: Boolean,
+        ppWarning: Boolean = false,
+        pppWarning: Boolean = false,
     ) {
         c.save()
         c.clipRect(slotLeft, slotTop, slotLeft + slotW, slotTop + slotH)
-        drawCrank(c, cx, cy, r, pp, ppp, label, theme, textPx, showAngles, slotW * 0.92f)
+        drawCrank(c, cx, cy, r, pp, ppp, label, theme, textPx, showAngles, slotW * 0.92f, ppWarning, pppWarning)
         c.restore()
     }
 
@@ -932,12 +1038,13 @@ object DynamicsPainter {
         histR: IntArray? = null,
         avgLeft: Double? = null,
         avgRight: Double? = null,
-        pcoMaxMm: Int = WarningThresholds.DEFAULT_PCO_MAX_MM,
+        pcoLeftMaxMm: Int = WarningThresholds.DEFAULT_PCO_MAX_MM,
+        pcoRightMaxMm: Int = WarningThresholds.DEFAULT_PCO_MAX_MM,
     ) {
         val halfW = area.width() / 2f
         val pad = halfW * 0.03f
-        drawPedal(c, RectF(area.left + pad, area.top, area.left + halfW - pad, area.bottom), left, true, theme, textPx, histL, avgMm = avgLeft, pcoMaxMm = pcoMaxMm)
-        drawPedal(c, RectF(area.left + halfW + pad, area.top, area.right - pad, area.bottom), right, false, theme, textPx, histR, avgMm = avgRight, pcoMaxMm = pcoMaxMm)
+        drawPedal(c, RectF(area.left + pad, area.top, area.left + halfW - pad, area.bottom), left, true, theme, textPx, histL, avgMm = avgLeft, pcoMaxMm = pcoLeftMaxMm)
+        drawPedal(c, RectF(area.left + halfW + pad, area.top, area.right - pad, area.bottom), right, false, theme, textPx, histR, avgMm = avgRight, pcoMaxMm = pcoRightMaxMm)
     }
 
     private fun drawFull(
@@ -950,7 +1057,7 @@ object DynamicsPainter {
     ) {
         val h = area.height()
         if (h < textPx * 4.5f) {
-            drawCrankPair(c, area, data, theme, textPx, showAngles = false)
+            drawCrankPair(c, area, data, theme, textPx, showAngles = false, thresholds = thresholds)
             return
         }
         val crankH = h * 0.58f
@@ -958,7 +1065,7 @@ object DynamicsPainter {
         val crankArea = RectF(area.left, area.top, area.right, area.top + crankH)
         val pedalArea = RectF(area.left, crankArea.bottom + h * 0.02f, area.right, crankArea.bottom + h * 0.02f + pedalH)
 
-        drawCrankPair(c, crankArea, data, theme, textPx)
+        drawCrankPair(c, crankArea, data, theme, textPx, thresholds = thresholds)
         drawPedalPair(
             c,
             pedalArea,
@@ -966,7 +1073,8 @@ object DynamicsPainter {
             data.pcoRightMm?.toDouble(),
             theme,
             textPx * 0.85f,
-            pcoMaxMm = thresholds.pcoMaxMm,
+            pcoLeftMaxMm = thresholds.pcoLeftMaxMm,
+            pcoRightMaxMm = thresholds.pcoRightMaxMm,
         )
     }
 

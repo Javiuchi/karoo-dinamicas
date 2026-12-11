@@ -20,15 +20,18 @@ data class PhaseDisplayConfig(
 }
 
 /**
- * Umbrales de aviso en rojo (0 = desactivado):
- * - [pcoMaxMm]: límite en mm (|PCO| > pcoMaxMm). Estándar de referencia: ±5 mm.
- * - [ppTolerancePct]: margen porcentual permitido respecto al arco estándar de FP (170°–210°, centro 190°).
- * - [pppTolerancePct]: margen porcentual permitido respecto al arco estándar de P (45°–85°, centro 65°).
+ * Umbrales de aviso en rojo independientes por pierna (0 = desactivado en esa pierna):
+ * - [pcoLeftMaxMm] / [pcoRightMaxMm]: límite en mm (|PCO| > límite). Estándar de referencia: ±5 mm.
+ * - [ppLeftTolerancePct] / [ppRightTolerancePct]: margen porcentual sobre el arco estándar de FP (170°–210°).
+ * - [pppLeftTolerancePct] / [pppRightTolerancePct]: margen porcentual sobre el arco estándar de P (45°–85°).
  */
 data class WarningThresholds(
-    val pcoMaxMm: Int = DEFAULT_PCO_MAX_MM,
-    val ppTolerancePct: Int = DEFAULT_PP_TOLERANCE_PCT,
-    val pppTolerancePct: Int = DEFAULT_PPP_TOLERANCE_PCT,
+    val pcoLeftMaxMm: Int = DEFAULT_PCO_MAX_MM,
+    val pcoRightMaxMm: Int = DEFAULT_PCO_MAX_MM,
+    val ppLeftTolerancePct: Int = DEFAULT_PP_TOLERANCE_PCT,
+    val ppRightTolerancePct: Int = DEFAULT_PP_TOLERANCE_PCT,
+    val pppLeftTolerancePct: Int = DEFAULT_PPP_TOLERANCE_PCT,
+    val pppRightTolerancePct: Int = DEFAULT_PPP_TOLERANCE_PCT,
 ) {
     companion object {
         const val DEFAULT_PCO_MAX_MM = 5
@@ -100,17 +103,29 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_SHOW_AVG_PPP_RANGE, true)
         set(v) = sp.edit().putBoolean(KEY_SHOW_AVG_PPP_RANGE, v).apply()
 
-    var warnPcoMaxMm: Int
-        get() = sp.getInt(KEY_WARN_PCO_MM, WarningThresholds.DEFAULT_PCO_MAX_MM).coerceAtLeast(0)
-        set(v) = sp.edit().putInt(KEY_WARN_PCO_MM, v.coerceAtLeast(0)).apply()
+    var warnPcoLeftMaxMm: Int
+        get() = sp.getInt(KEY_WARN_PCO_L_MM, sp.getInt(KEY_WARN_PCO_MM, WarningThresholds.DEFAULT_PCO_MAX_MM)).coerceAtLeast(0)
+        set(v) = sp.edit().putInt(KEY_WARN_PCO_L_MM, v.coerceAtLeast(0)).apply()
 
-    var warnPpTolerancePct: Int
-        get() = sp.getInt(KEY_WARN_PP_PCT, WarningThresholds.DEFAULT_PP_TOLERANCE_PCT).coerceAtLeast(0)
-        set(v) = sp.edit().putInt(KEY_WARN_PP_PCT, v.coerceAtLeast(0)).apply()
+    var warnPcoRightMaxMm: Int
+        get() = sp.getInt(KEY_WARN_PCO_R_MM, sp.getInt(KEY_WARN_PCO_MM, WarningThresholds.DEFAULT_PCO_MAX_MM)).coerceAtLeast(0)
+        set(v) = sp.edit().putInt(KEY_WARN_PCO_R_MM, v.coerceAtLeast(0)).apply()
 
-    var warnPppTolerancePct: Int
-        get() = sp.getInt(KEY_WARN_PPP_PCT, WarningThresholds.DEFAULT_PPP_TOLERANCE_PCT).coerceAtLeast(0)
-        set(v) = sp.edit().putInt(KEY_WARN_PPP_PCT, v.coerceAtLeast(0)).apply()
+    var warnPpLeftTolerancePct: Int
+        get() = sp.getInt(KEY_WARN_PP_L_PCT, sp.getInt(KEY_WARN_PP_PCT, WarningThresholds.DEFAULT_PP_TOLERANCE_PCT)).coerceAtLeast(0)
+        set(v) = sp.edit().putInt(KEY_WARN_PP_L_PCT, v.coerceAtLeast(0)).apply()
+
+    var warnPpRightTolerancePct: Int
+        get() = sp.getInt(KEY_WARN_PP_R_PCT, sp.getInt(KEY_WARN_PP_PCT, WarningThresholds.DEFAULT_PP_TOLERANCE_PCT)).coerceAtLeast(0)
+        set(v) = sp.edit().putInt(KEY_WARN_PP_R_PCT, v.coerceAtLeast(0)).apply()
+
+    var warnPppLeftTolerancePct: Int
+        get() = sp.getInt(KEY_WARN_PPP_L_PCT, sp.getInt(KEY_WARN_PPP_PCT, WarningThresholds.DEFAULT_PPP_TOLERANCE_PCT)).coerceAtLeast(0)
+        set(v) = sp.edit().putInt(KEY_WARN_PPP_L_PCT, v.coerceAtLeast(0)).apply()
+
+    var warnPppRightTolerancePct: Int
+        get() = sp.getInt(KEY_WARN_PPP_R_PCT, sp.getInt(KEY_WARN_PPP_PCT, WarningThresholds.DEFAULT_PPP_TOLERANCE_PCT)).coerceAtLeast(0)
+        set(v) = sp.edit().putInt(KEY_WARN_PPP_R_PCT, v.coerceAtLeast(0)).apply()
 
     fun phaseDisplayConfig(): PhaseDisplayConfig = PhaseDisplayConfig(
         showCranks = showCranks,
@@ -125,9 +140,12 @@ class Prefs(context: Context) {
     )
 
     fun warningThresholds(): WarningThresholds = WarningThresholds(
-        pcoMaxMm = warnPcoMaxMm,
-        ppTolerancePct = warnPpTolerancePct,
-        pppTolerancePct = warnPppTolerancePct,
+        pcoLeftMaxMm = warnPcoLeftMaxMm,
+        pcoRightMaxMm = warnPcoRightMaxMm,
+        ppLeftTolerancePct = warnPpLeftTolerancePct,
+        ppRightTolerancePct = warnPpRightTolerancePct,
+        pppLeftTolerancePct = warnPppLeftTolerancePct,
+        pppRightTolerancePct = warnPppRightTolerancePct,
     )
 
     companion object {
@@ -148,5 +166,12 @@ class Prefs(context: Context) {
         private const val KEY_WARN_PCO_MM = "warn_pco_max_mm"
         private const val KEY_WARN_PP_PCT = "warn_pp_tolerance_pct"
         private const val KEY_WARN_PPP_PCT = "warn_ppp_tolerance_pct"
+
+        private const val KEY_WARN_PCO_L_MM = "warn_pco_l_max_mm"
+        private const val KEY_WARN_PCO_R_MM = "warn_pco_r_max_mm"
+        private const val KEY_WARN_PP_L_PCT = "warn_pp_l_tolerance_pct"
+        private const val KEY_WARN_PP_R_PCT = "warn_pp_r_tolerance_pct"
+        private const val KEY_WARN_PPP_L_PCT = "warn_ppp_l_tolerance_pct"
+        private const val KEY_WARN_PPP_R_PCT = "warn_ppp_r_tolerance_pct"
     }
 }
