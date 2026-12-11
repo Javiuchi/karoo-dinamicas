@@ -1,4 +1,4 @@
-// v2.9 - silueta con mejor presencia y ajuste fino para cajas de 3-4 filas en posición
+// v2.10 - mayor separación vertical entre la bicicleta y la barra en cajas compactas
 package es.dinamicas.karoo.render
 
 import android.graphics.Bitmap
@@ -835,13 +835,13 @@ object DynamicsPainter {
         val h = iconRect.height()
         if (w < 10f || h < 10f) return
 
-        val baseY = iconRect.bottom - h * 0.06f
+        val baseY = iconRect.bottom - h * 0.08f
         val wheelR = min(w * 0.17f, h * 0.24f)
         val rearX = iconRect.left + w * 0.18f + wheelR * 0.35f
         val frontX = iconRect.right - w * 0.18f - wheelR * 0.35f
         val wheelCy = baseY - wheelR
 
-        val strokeW = max(1.7f, min(w, h) * 0.065f)
+        val strokeW = max(1.6f, min(w, h) * 0.06f)
         val wheelPaint = makeStrokePaint(gridColor, strokeW * 0.9f)
         val bikePaint = makeStrokePaint(color, strokeW * 1.05f)
         val riderPaint = makeStrokePaint(color, strokeW * 1.25f)
@@ -889,7 +889,7 @@ object DynamicsPainter {
         val hipY = if (standing) seatPostTopY - h * 0.14f else seatPostTopY - h * 0.05f
         val shoulderX = if (standing) headTubeTopX - w * 0.03f else headTubeTopX - w * 0.07f
         val shoulderY = if (standing) headTubeTopY - h * 0.20f else headTubeTopY - h * 0.17f
-        val headR = max(2.8f, min(w, h) * 0.095f)
+        val headR = max(2.6f, min(w, h) * 0.09f)
         val headX = shoulderX + w * 0.04f
         val headY = shoulderY - headR * 1.25f
         val handX = headTubeTopX + w * 0.045f
@@ -943,28 +943,28 @@ object DynamicsPainter {
         val h = rect.height()
         val compactBox = h < textPx * 5.2f
 
-        // Franja superior con postura centrada y silueta con presencia equilibrada en cajas de 3-4 filas
-        val iconH = min(max(24f, h * 0.21f), if (compactBox) 36f else 48f)
-        val iconW = min(contentW * 0.28f, iconH * 1.45f)
-        val wordMaxW = max(24f, contentW - iconW * 2.05f)
+        // Franja superior con postura centrada y silueta separada con holgura de la barra
+        val iconH = min(max(20f, h * 0.17f), if (compactBox) 28f else 44f)
+        val iconW = min(contentW * 0.25f, iconH * 1.42f)
+        val wordMaxW = max(24f, contentW - iconW * 2.1f)
         val postureSize = fitTextSize(
-            desiredPx = min(h * 0.19f, max(13f, textPx * 0.68f)),
+            desiredPx = min(h * 0.18f, max(13f, textPx * 0.66f)),
             minPx = 11.5f,
             text = postureWord,
             maxWidth = wordMaxW,
             bold = true,
             condensed = false,
         )
-        val postureRowH = max(postureSize * 1.15f, iconH + max(2f, h * 0.015f))
+        val postureRowH = max(postureSize * 1.18f, iconH + max(4f, h * 0.02f))
 
-        // Barra única de reparto acumulado (Sentado vs. De pie)
-        val barH = if (hasSessionData) max(7f, min(if (compactBox) 11f else 14f, h * 0.085f)) else 0f
-        val barGapTop = if (compactBox) max(2f, h * 0.012f) else max(3f, h * 0.02f)
+        // Barra única de reparto acumulado (Sentado vs. De pie) con margen claro bajo el icono
+        val barH = if (hasSessionData) max(7f, min(if (compactBox) 10f else 14f, h * 0.082f)) else 0f
+        val barGapTop = if (compactBox) max(6f, h * 0.035f) else max(5f, h * 0.025f)
         val barGapBot = if (hasSessionData) {
             if (compactBox) max(3f, h * 0.018f) else max(4f, h * 0.03f)
         } else 0f
 
-        // Bloque inferior de métricas adaptado a cajas de 3 o 4 filas sin perder la línea inferior
+        // Bloque inferior de métricas adaptado a cajas compactas o amplias sin perder la línea inferior
         val topPad = if (compactBox) max(2f, h * 0.012f) else max(4f, h * 0.025f)
         val botPad = if (compactBox) max(2f, h * 0.012f) else max(3f, h * 0.02f)
         val metricsAreaH = max(28f, h - (topPad + postureRowH + barGapTop + barH + barGapBot + botPad))
@@ -1016,7 +1016,7 @@ object DynamicsPainter {
 
         var cursorY = rect.top + topPad
 
-        // 1. Postura actual centrada + silueta de bicicleta bajada a la derecha
+        // 1. Postura actual centrada + silueta de bicicleta con margen claro respecto a la barra
         val headerRowRect = RectF(rect.left + padX, cursorY, rect.right - padX, cursorY + postureRowH)
         val wordY = headerRowRect.centerY() + postureSize * 0.35f
         c.drawText(
@@ -1025,11 +1025,12 @@ object DynamicsPainter {
             wordY,
             makeTextPaint(postureColor, postureSize, bold = true, condensed = false, align = Paint.Align.CENTER),
         )
+        val iconBottomOffset = if (compactBox) 0.58f else 0.52f
         val iconRect = RectF(
             headerRowRect.right - iconW,
-            headerRowRect.centerY() - iconH * 0.38f,
+            headerRowRect.centerY() - iconH * (1f - iconBottomOffset),
             headerRowRect.right,
-            headerRowRect.centerY() + iconH * 0.62f,
+            headerRowRect.centerY() + iconH * iconBottomOffset,
         )
         drawRoadCyclistIcon(c, iconRect, standing = standing, color = postureColor, gridColor = theme.grid)
         cursorY += postureRowH + barGapTop
