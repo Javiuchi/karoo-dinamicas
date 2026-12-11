@@ -210,7 +210,7 @@ class FieldSettingsActivity : Activity() {
 
     private fun subSectionText(title: String): TextView = bodyText(title).apply {
         textSize = 16f
-        setTypeface(typeface, Typeface.BOLD)
+        setTypeface(Typeface.DEFAULT, Typeface.BOLD)
         setPadding(0, dpi(10), 0, dpi(2))
     }
 

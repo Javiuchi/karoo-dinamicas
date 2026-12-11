@@ -33,6 +33,10 @@
             android:name="es.dinamicas.karoo.ui.SettingsActivity"
             android:exported="false" />
 
+        <activity
+            android:name="es.dinamicas.karoo.ui.FieldSettingsActivity"
+            android:exported="false" />
+
         <service
             android:name="es.dinamicas.karoo.extension.DinamicasExtension"
             android:exported="true"
