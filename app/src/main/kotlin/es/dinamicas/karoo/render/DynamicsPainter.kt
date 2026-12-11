@@ -1036,8 +1036,11 @@ object DynamicsPainter {
             val seatedW = barRect.width() * seatedRatio
             val standingW = barRect.width() * standingRatio
 
+            val clipPath = Path().apply {
+                addRoundRect(barRect, cornerR, cornerR, Path.Direction.CW)
+            }
             c.save()
-            c.clipRoundRect(barRect, cornerR, cornerR)
+            c.clipPath(clipPath)
             if (seatedW > 0.5f) {
                 c.drawRect(
                     RectF(barRect.left, barRect.top, barRect.left + seatedW, barRect.bottom),
