@@ -142,18 +142,18 @@ object DynamicsPainter {
         pp: Angles?, ppp: Angles?, label: String, theme: Theme, textPx: Float,
         showAngles: Boolean = true, maxTextWidth: Float = r * 2.8f,
     ) {
-        val safeR = max(6f, r)
-        val trackW = max(1.8f, safeR * 0.11f)
+        val safeR = max(10f, r)
+        val trackW = max(2f, safeR * 0.11f)
         c.drawCircle(cx, cy, safeR, makeStrokePaint(theme.grid, trackW))
 
         val ri = safeR * 0.65f
-        val innerTrackW = max(1.5f, safeR * 0.09f)
+        val innerTrackW = max(1.8f, safeR * 0.09f)
         c.drawCircle(cx, cy, ri, makeStrokePaint(theme.grid, innerTrackW))
 
         for (a in 0 until 360 step 90) {
             val rad = Math.toRadians(a.toDouble() - 90.0)
             val isTop = a == 0
-            val w = max(1.5f, safeR * (if (isTop) 0.06f else 0.035f))
+            val w = max(1.8f, safeR * (if (isTop) 0.06f else 0.035f))
             val color = if (isTop) theme.text else theme.quiet
             val rIn = if (isTop) ri * 0.74f else ri + (safeR - ri) * 0.22f
             val rOut = safeR - trackW * 0.5f
@@ -171,9 +171,9 @@ object DynamicsPainter {
         pp?.let {
             val bandOuter = safeR - trackW * 0.5f
             val bandInner = ri + innerTrackW * 0.5f
-            val maxBand = max(2.2f, bandOuter - bandInner)
-            val w = max(2.6f, min(safeR * 0.17f, maxBand * 0.78f))
-            val arcR = max(2.2f, bandOuter - w * 0.5f)
+            val maxBand = max(2.5f, bandOuter - bandInner)
+            val w = max(3.2f, min(safeR * 0.17f, maxBand * 0.78f))
+            val arcR = max(2.5f, bandOuter - w * 0.5f)
             val oval = RectF(cx - arcR, cy - arcR, cx + arcR, cy + arcR)
             c.drawArc(
                 oval,
@@ -186,8 +186,8 @@ object DynamicsPainter {
 
         ppp?.let {
             val innerMax = ri - innerTrackW * 0.5f
-            val w = max(2.6f, min(safeR * 0.17f, innerMax * 0.36f))
-            val arcRi = max(2.2f, innerMax - w * 0.5f)
+            val w = max(3.2f, min(safeR * 0.17f, innerMax * 0.36f))
+            val arcRi = max(2.5f, innerMax - w * 0.5f)
             val oval = RectF(cx - arcRi, cy - arcRi, cx + arcRi, cy + arcRi)
             c.drawArc(
                 oval,
@@ -198,7 +198,7 @@ object DynamicsPainter {
             )
         }
 
-        val stableLabelSize = max(11f, min(ri * 0.72f, textPx * 0.90f))
+        val stableLabelSize = max(13f, min(ri * 0.68f, textPx * 0.90f))
         val lp = makeTextPaint(theme.text, stableLabelSize, bold = true, condensed = false)
         c.drawText(label, cx, cy + lp.textSize * 0.35f, lp)
 
@@ -224,9 +224,10 @@ object DynamicsPainter {
 
     /**
      * Campo de fase de potencia configurable:
-     * - Arriba: FP y P instantáneos, con su rango (inicio°–fin°) en una línea inmediatamente debajo.
-     * - Centro: círculos I y D adaptados al espacio disponible (más compactos en 4 filas, mayores en 6 filas).
-     * - Abajo: Med FP y Med P en colores claros diferenciados, también con su rango (inicio°–fin°) debajo.
+     * - Si el espacio es reducido (como en cajas de 4 filas con datos) o se ocultan los gráficos,
+     *   muestra los datos instantáneos arriba, una línea divisoria y los datos medios abajo sin
+     *   aplastar los círculos.
+     * - En pantalla completa (6 filas) aprovecha la altura para dibujar círculos I y D grandes y claros.
      */
     fun drawPhaseField(
         c: Canvas,
@@ -271,19 +272,19 @@ object DynamicsPainter {
 
         val halfW = area.width() / 2f
         val colTextMaxW = max(24f, halfW * 0.90f)
-        val compactMode = area.height() < textPx * 6.5f
+        val cxL = area.left + halfW * 0.5f
+        val cxR = area.left + halfW * 1.5f
 
-        // Mantener los tamaños de texto bien legibles sin encogerlos por ancho ni borrarlos en 4 filas
         val nowMainSize = fitTextSize(
-            desiredPx = textPx * (if (compactMode) 0.78f else 0.86f),
-            minPx = 14f,
+            desiredPx = textPx * 0.88f,
+            minPx = 15f,
             text = "FP 188°",
             maxWidth = colTextMaxW,
             bold = true,
             condensed = false,
         )
         val nowSubSize = fitTextSize(
-            desiredPx = nowMainSize * 0.82f,
+            desiredPx = nowMainSize * 0.84f,
             minPx = 13f,
             text = "(359°–199°)",
             maxWidth = colTextMaxW,
@@ -292,8 +293,8 @@ object DynamicsPainter {
         )
 
         val avgMainSize = fitTextSize(
-            desiredPx = nowMainSize * 0.78f,
-            minPx = 13f,
+            desiredPx = nowMainSize * 0.80f,
+            minPx = 14f,
             text = "Med FP 188°",
             maxWidth = colTextMaxW,
             bold = true,
@@ -317,60 +318,77 @@ object DynamicsPainter {
                 if (i == 0) {
                     total += sz * 0.92f
                 } else {
-                    val gapFactor = if (line.isSubRange) 1.02f else 1.20f
+                    val gapFactor = if (line.isSubRange) 1.04f else 1.24f
                     total += sz * gapFactor
                 }
             }
             return total
         }
 
-        val topGapFromTitle = if (topLines.isNotEmpty()) max(if (compactMode) 4f else 8f, nowMainSize * (if (compactMode) 0.25f else 0.45f)) else max(4f, textPx * 0.20f)
-        val botMarginFromBottom = if (botLines.isNotEmpty()) max(if (compactMode) 6f else 12f, avgMainSize * (if (compactMode) 0.40f else 0.75f)) else max(6f, textPx * 0.25f)
-
-        val topTextH = heightOfLines(topLines, nowMainSize, nowSubSize)
-        val botTextH = heightOfLines(botLines, avgMainSize, avgSubSize)
-
-        val topGapToCrank = if (topLines.isNotEmpty()) max(if (compactMode) 3f else 6f, nowMainSize * (if (compactMode) 0.16f else 0.30f)) else 0f
-        val botGapToCrank = if (botLines.isNotEmpty()) max(if (compactMode) 3f else 6f, avgMainSize * (if (compactMode) 0.16f else 0.30f)) else 0f
-
-        val graphTop = area.top + topGapFromTitle + topTextH + topGapToCrank
-        val graphBottom = area.bottom - botMarginFromBottom - botTextH - botGapToCrank
-        val availH = graphBottom - graphTop
-
-        val cxL = area.left + halfW * 0.5f
-        val cxR = area.left + halfW * 1.5f
-
-        if (topLines.isNotEmpty()) {
-            var y = area.top + topGapFromTitle
-            for (i in topLines.indices) {
-                val line = topLines[i]
-                val sz = if (line.isSubRange) nowSubSize else nowMainSize
-                y += if (i == 0) sz * 0.92f else sz * (if (line.isSubRange) 1.02f else 1.20f)
+        fun drawLineList(lines: List<DualColLine>, startY: Float, mainSz: Float, subSz: Float) {
+            var y = startY
+            for (i in lines.indices) {
+                val line = lines[i]
+                val sz = if (line.isSubRange) subSz else mainSz
+                y += if (i == 0) sz * 0.92f else sz * (if (line.isSubRange) 1.04f else 1.24f)
                 c.drawText(line.left, cxL, y, makeTextPaint(line.color, sz, bold = true, condensed = false))
                 c.drawText(line.right, cxR, y, makeTextPaint(line.color, sz, bold = true, condensed = false))
             }
         }
 
-        // En 4 filas el hueco central es pequeño y el círculo se reduce para mantener visibles todos los textos;
-        // en 6 filas (pantalla completa) crece a tamaño mayor.
-        val safeAvailH = max(12f, availH)
-        val safeGraphTop = min(graphTop, area.bottom - botMarginFromBottom - botTextH - 12f)
-        val safeGraphBottom = max(safeGraphTop + 12f, graphBottom)
-        val r = max(6f, min(halfW * (if (compactMode) 0.26f else 0.38f), safeAvailH * 0.45f))
-        val cy = (safeGraphTop + safeGraphBottom) * 0.5f
+        val topGapFromTitle = if (topLines.isNotEmpty()) max(8f, nowMainSize * 0.45f) else max(4f, textPx * 0.20f)
+        val botMarginFromBottom = if (botLines.isNotEmpty()) max(12f, avgMainSize * 0.70f) else max(6f, textPx * 0.25f)
 
-        drawSingleCrankSlot(c, area.left, safeGraphTop, halfW, safeAvailH, cxL, cy, r, nowSnap.ppLeft, nowSnap.pppLeft, "I", theme, textPx, showAngles = false)
-        drawSingleCrankSlot(c, area.left + halfW, safeGraphTop, halfW, safeAvailH, cxR, cy, r, nowSnap.ppRight, nowSnap.pppRight, "D", theme, textPx, showAngles = false)
+        val topTextH = heightOfLines(topLines, nowMainSize, nowSubSize)
+        val botTextH = heightOfLines(botLines, avgMainSize, avgSubSize)
+
+        val topGapToCrank = if (topLines.isNotEmpty()) max(6f, nowMainSize * 0.30f) else 0f
+        val botGapToCrank = if (botLines.isNotEmpty()) max(6f, avgMainSize * 0.30f) else 0f
+
+        val graphTop = area.top + topGapFromTitle + topTextH + topGapToCrank
+        val graphBottom = area.bottom - botMarginFromBottom - botTextH - botGapToCrank
+        val availH = graphBottom - graphTop
+        val minMeaningfulRadius = min(halfW * 0.28f, textPx * 0.95f)
+        val canDrawMeaningfulCranks = config.showCranks && availH >= minMeaningfulRadius * 2.1f
+
+        if (!canDrawMeaningfulCranks) {
+            // Modo solo datos con línea divisoria entre bloque instantáneo y medias
+            val hasBothBlocks = topLines.isNotEmpty() && botLines.isNotEmpty()
+            if (hasBothBlocks) {
+                val topEndY = area.top + topGapFromTitle + topTextH
+                val botStartY = area.bottom - botMarginFromBottom - botTextH
+                val midY = ((topEndY + botStartY) * 0.5f).coerceIn(topEndY + 4f, botStartY - 4f)
+                val linePadX = area.width() * 0.08f
+                c.drawLine(
+                    area.left + linePadX,
+                    midY,
+                    area.right - linePadX,
+                    midY,
+                    makeStrokePaint(theme.grid, max(1.6f, textPx * 0.07f)),
+                )
+            }
+            if (topLines.isNotEmpty()) {
+                drawLineList(topLines, area.top + topGapFromTitle, nowMainSize, nowSubSize)
+            }
+            if (botLines.isNotEmpty()) {
+                drawLineList(botLines, area.bottom - botMarginFromBottom - botTextH, avgMainSize, avgSubSize)
+            }
+            return
+        }
+
+        if (topLines.isNotEmpty()) {
+            drawLineList(topLines, area.top + topGapFromTitle, nowMainSize, nowSubSize)
+        }
+
+        // Aprovechamiento amplio de los círculos en cajas altas / pantalla completa
+        val r = max(minMeaningfulRadius, min(halfW * 0.42f, availH * 0.48f))
+        val cy = (graphTop + graphBottom) * 0.5f
+
+        drawSingleCrankSlot(c, area.left, graphTop, halfW, availH, cxL, cy, r, nowSnap.ppLeft, nowSnap.pppLeft, "I", theme, textPx, showAngles = false)
+        drawSingleCrankSlot(c, area.left + halfW, graphTop, halfW, availH, cxR, cy, r, nowSnap.ppRight, nowSnap.pppRight, "D", theme, textPx, showAngles = false)
 
         if (botLines.isNotEmpty()) {
-            var y = area.bottom - botMarginFromBottom - botTextH
-            for (i in botLines.indices) {
-                val line = botLines[i]
-                val sz = if (line.isSubRange) avgSubSize else avgMainSize
-                y += if (i == 0) sz * 0.92f else sz * (if (line.isSubRange) 1.02f else 1.20f)
-                c.drawText(line.left, cxL, y, makeTextPaint(line.color, sz, bold = true, condensed = false))
-                c.drawText(line.right, cxR, y, makeTextPaint(line.color, sz, bold = true, condensed = false))
-            }
+            drawLineList(botLines, area.bottom - botMarginFromBottom - botTextH, avgMainSize, avgSubSize)
         }
     }
 
