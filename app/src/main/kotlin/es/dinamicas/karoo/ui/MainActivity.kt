@@ -24,7 +24,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Pantalla principal: prueba en vivo de los pedales, ajustes y lista de actividades. */
+/** Pantalla principal: ajustes, prueba en vivo de los pedales y lista de actividades. */
 class MainActivity : Activity() {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var liveJob: Job? = null
@@ -40,22 +40,33 @@ class MainActivity : Activity() {
         status = bodyText("", quiet = true)
         root.addFull(status)
 
-        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val pedals = actionButton("Detección de pedales") {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
-        val fields = actionButton("Campos y avisos") {
-            startActivity(Intent(this, FieldSettingsActivity::class.java))
+        val phaseFields = actionButton("Campos de fase de potencia") {
+            startActivity(Intent(this, PhaseFieldsActivity::class.java))
         }
-        buttons.addView(pedals, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+        row1.addView(pedals, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
             rightMargin = dpi(4)
         })
-        buttons.addView(fields, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+        row1.addView(phaseFields, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
             leftMargin = dpi(4)
         })
-        root.addFull(buttons)
+        root.addFull(row1)
 
-        root.addFull(actionButton("Probar en vivo") { toggleLive() })
+        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val warnings = actionButton("Avisos de fuera de rango") {
+            startActivity(Intent(this, WarningsActivity::class.java))
+        }
+        val liveBtn = actionButton("Probar en vivo") { toggleLive() }
+        row2.addView(warnings, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            rightMargin = dpi(4)
+        })
+        row2.addView(liveBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            leftMargin = dpi(4)
+        })
+        root.addFull(row2)
 
         live = LiveFieldView(this).apply { visibility = View.GONE }
         root.addFull(live, dpi(380))
