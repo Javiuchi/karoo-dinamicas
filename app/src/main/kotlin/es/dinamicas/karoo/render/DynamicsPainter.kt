@@ -356,12 +356,12 @@ object DynamicsPainter {
         }
 
         val halfW = area.width() / 2f
-        val colTextMaxW = max(24f, halfW * 0.90f)
+        val colTextMaxW = max(24f, halfW * 0.92f)
         val cxL = area.left + halfW * 0.5f
         val cxR = area.left + halfW * 1.5f
 
         val nowMainSize = fitTextSize(
-            desiredPx = textPx * 0.88f,
+            desiredPx = textPx * 0.94f,
             minPx = 15f,
             text = "FP 188°",
             maxWidth = colTextMaxW,
@@ -369,7 +369,7 @@ object DynamicsPainter {
             condensed = false,
         )
         val nowSubSize = fitTextSize(
-            desiredPx = nowMainSize * 0.84f,
+            desiredPx = nowMainSize * 0.85f,
             minPx = 13f,
             text = "(359°–199°)",
             maxWidth = colTextMaxW,
@@ -378,7 +378,7 @@ object DynamicsPainter {
         )
 
         val avgMainSize = fitTextSize(
-            desiredPx = nowMainSize * 0.80f,
+            desiredPx = nowMainSize * 0.84f,
             minPx = 14f,
             text = "Med FP 188°",
             maxWidth = colTextMaxW,
@@ -429,14 +429,14 @@ object DynamicsPainter {
             }
         }
 
-        val topGapFromTitle = if (topLines.isNotEmpty()) max(8f, nowMainSize * 0.45f) else max(4f, textPx * 0.20f)
-        val botMarginFromBottom = if (botLines.isNotEmpty()) max(12f, avgMainSize * 0.70f) else max(6f, textPx * 0.25f)
+        val topGapFromTitle = if (topLines.isNotEmpty()) max(6f, nowMainSize * 0.35f) else max(4f, textPx * 0.15f)
+        val botMarginFromBottom = if (botLines.isNotEmpty()) max(10f, avgMainSize * 0.55f) else max(6f, textPx * 0.20f)
 
         val topTextH = heightOfLines(topLines, nowMainSize, nowSubSize)
         val botTextH = heightOfLines(botLines, avgMainSize, avgSubSize)
 
-        val topGapToCrank = if (topLines.isNotEmpty()) max(6f, nowMainSize * 0.30f) else 0f
-        val botGapToCrank = if (botLines.isNotEmpty()) max(6f, avgMainSize * 0.30f) else 0f
+        val topGapToCrank = if (topLines.isNotEmpty()) max(4f, nowMainSize * 0.20f) else 0f
+        val botGapToCrank = if (botLines.isNotEmpty()) max(4f, avgMainSize * 0.20f) else 0f
 
         val graphTop = area.top + topGapFromTitle + topTextH + topGapToCrank
         val graphBottom = area.bottom - botMarginFromBottom - botTextH - botGapToCrank
@@ -544,24 +544,43 @@ object DynamicsPainter {
             return
         }
 
-        if (topLines.isNotEmpty()) {
-            drawLineList(topLines, area.top + topGapFromTitle, nowMainSize, nowSubSize)
+        // En vista amplia (pantalla completa), repartimos el espacio sobrante entre los bloques y el gráfico.
+        val r = max(minMeaningfulRadius, min(halfW * 0.47f, availH * 0.50f))
+        val desiredGraphSpan = r * 2.08f
+        val extraSpan = max(0f, availH - desiredGraphSpan)
+        val hasTop = topLines.isNotEmpty()
+        val hasBot = botLines.isNotEmpty()
+
+        val topStartY = when {
+            hasTop && hasBot -> area.top + topGapFromTitle + extraSpan * 0.22f
+            hasTop -> area.top + topGapFromTitle + extraSpan * 0.30f
+            else -> area.top + topGapFromTitle
+        }
+        val botStartY = when {
+            hasTop && hasBot -> area.bottom - botMarginFromBottom - botTextH - extraSpan * 0.22f
+            hasBot -> area.bottom - botMarginFromBottom - botTextH - extraSpan * 0.30f
+            else -> area.bottom - botMarginFromBottom - botTextH
         }
 
-        val r = max(minMeaningfulRadius, min(halfW * 0.44f, availH * 0.49f))
-        val cy = (graphTop + graphBottom) * 0.5f
+        val effectiveGraphTop = if (hasTop) topStartY + topTextH + topGapToCrank else area.top + topGapFromTitle
+        val effectiveGraphBottom = if (hasBot) botStartY - botGapToCrank else area.bottom - botMarginFromBottom
+        val cy = (effectiveGraphTop + effectiveGraphBottom) * 0.5f
+
+        if (hasTop) {
+            drawLineList(topLines, topStartY, nowMainSize, nowSubSize)
+        }
 
         drawSingleCrankSlot(
-            c, area.left, graphTop, halfW, availH, cxL, cy, r, nowSnap.ppLeft, nowSnap.pppLeft, "I", theme, textPx,
+            c, area.left, effectiveGraphTop, halfW, max(12f, effectiveGraphBottom - effectiveGraphTop), cxL, cy, r, nowSnap.ppLeft, nowSnap.pppLeft, "I", theme, textPx,
             showAngles = false, ppWarning = ppLeftWarn, pppWarning = pppLeftWarn,
         )
         drawSingleCrankSlot(
-            c, area.left + halfW, graphTop, halfW, availH, cxR, cy, r, nowSnap.ppRight, nowSnap.pppRight, "D", theme, textPx,
+            c, area.left + halfW, effectiveGraphTop, halfW, max(12f, effectiveGraphBottom - effectiveGraphTop), cxR, cy, r, nowSnap.ppRight, nowSnap.pppRight, "D", theme, textPx,
             showAngles = false, ppWarning = ppRightWarn, pppWarning = pppRightWarn,
         )
 
-        if (botLines.isNotEmpty()) {
-            drawLineList(botLines, area.bottom - botMarginFromBottom - botTextH, avgMainSize, avgSubSize)
+        if (hasBot) {
+            drawLineList(botLines, botStartY, avgMainSize, avgSubSize)
         }
     }
 
