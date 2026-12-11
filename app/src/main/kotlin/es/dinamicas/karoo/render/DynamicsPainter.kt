@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import es.dinamicas.karoo.ant.AntLinkStatus
@@ -81,6 +82,7 @@ object DynamicsPainter {
         this.color = color
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
         strokeWidth = width
         if (dashed) pathEffect = dashEffect
     }
@@ -120,11 +122,24 @@ object DynamicsPainter {
     }
 
     fun duration(s: Int): String {
-        val h = s / 3600
-        val m = (s % 3600) / 60
-        val sec = s % 60
+        val safe = max(0, s)
+        val h = safe / 3600
+        val m = (safe % 3600) / 60
+        val sec = safe % 60
         return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, sec)
         else String.format(Locale.US, "%d:%02d", m, sec)
+    }
+
+    private fun readableDuration(s: Int): String {
+        val safe = max(0, s)
+        val h = safe / 3600
+        val m = (safe % 3600) / 60
+        val sec = safe % 60
+        return when {
+            h > 0 -> String.format(Locale.US, "%dh %02dm", h, m)
+            m > 0 -> String.format(Locale.US, "%dm %02ds", m, sec)
+            else -> String.format(Locale.US, "%ds", sec)
+        }
     }
 
     fun statusMessage(status: AntLinkStatus): String? = when (status) {
@@ -805,135 +820,301 @@ object DynamicsPainter {
         }
     }
 
+    /**
+     * Silueta minimalista de ciclista sobre bicicleta de carretera (manillar curvo, ruedas, cuadro
+     * y postura sentada o levantada sobre los pedales).
+     */
+    private fun drawRoadCyclistIcon(
+        c: Canvas,
+        iconRect: RectF,
+        standing: Boolean,
+        color: Int,
+        gridColor: Int,
+    ) {
+        val w = iconRect.width()
+        val h = iconRect.height()
+        if (w < 10f || h < 10f) return
+
+        val baseY = iconRect.bottom - h * 0.08f
+        val wheelR = min(w * 0.16f, h * 0.22f)
+        val rearX = iconRect.left + w * 0.22f + wheelR * 0.3f
+        val frontX = iconRect.right - w * 0.22f - wheelR * 0.3f
+        val wheelCy = baseY - wheelR
+
+        val strokeW = max(1.6f, min(w, h) * 0.055f)
+        val wheelPaint = makeStrokePaint(gridColor, strokeW * 0.85f)
+        val bikePaint = makeStrokePaint(color, strokeW)
+        val riderPaint = makeStrokePaint(color, strokeW * 1.15f)
+        val headFill = makeFillPaint(color)
+
+        // Ruedas trasera y delantera
+        c.drawCircle(rearX, wheelCy, wheelR, wheelPaint)
+        c.drawCircle(frontX, wheelCy, wheelR, wheelPaint)
+
+        // Eje de pedalier y cuadro de carretera
+        val bbX = (rearX + frontX) * 0.52f
+        val bbY = wheelCy + wheelR * 0.08f
+        val seatPostTopX = rearX + (frontX - rearX) * 0.28f
+        val seatPostTopY = wheelCy - wheelR * 1.55f
+        val headTubeTopX = frontX - (frontX - rearX) * 0.16f
+        val headTubeTopY = wheelCy - wheelR * 1.65f
+
+        val framePath = Path().apply {
+            moveTo(rearX, wheelCy)
+            lineTo(bbX, bbY)
+            lineTo(seatPostTopX, seatPostTopY)
+            lineTo(headTubeTopX, headTubeTopY)
+            lineTo(frontX, wheelCy)
+            moveTo(seatPostTopX, seatPostTopY)
+            lineTo(bbX, bbY)
+        }
+        c.drawPath(framePath, bikePaint)
+
+        // Sillín y manillar drop de carretera
+        c.drawLine(seatPostTopX - w * 0.05f, seatPostTopY, seatPostTopX + w * 0.05f, seatPostTopY, bikePaint)
+        val dropPath = Path().apply {
+            moveTo(headTubeTopX, headTubeTopY)
+            lineTo(headTubeTopX + w * 0.05f, headTubeTopY - h * 0.03f)
+            quadTo(
+                headTubeTopX + w * 0.11f,
+                headTubeTopY + h * 0.06f,
+                headTubeTopX + w * 0.04f,
+                headTubeTopY + h * 0.13f,
+            )
+        }
+        c.drawPath(dropPath, bikePaint)
+
+        // Ciclista: sentado sobre el sillín o levantado hacia delante sobre los pedales
+        val hipX = if (standing) seatPostTopX + w * 0.06f else seatPostTopX - w * 0.02f
+        val hipY = if (standing) seatPostTopY - h * 0.14f else seatPostTopY - h * 0.05f
+        val shoulderX = if (standing) headTubeTopX - w * 0.03f else headTubeTopX - w * 0.07f
+        val shoulderY = if (standing) headTubeTopY - h * 0.20f else headTubeTopY - h * 0.17f
+        val headR = max(2.6f, min(w, h) * 0.085f)
+        val headX = shoulderX + w * 0.04f
+        val headY = shoulderY - headR * 1.25f
+        val handX = headTubeTopX + w * 0.04f
+        val handY = headTubeTopY + h * 0.02f
+        val footX = if (standing) bbX + w * 0.04f else bbX - w * 0.03f
+        val footY = if (standing) bbY + wheelR * 0.28f else bbY + wheelR * 0.12f
+        val kneeX = (hipX + footX) * 0.5f + w * 0.06f
+        val kneeY = (hipY + footY) * 0.5f - h * 0.02f
+
+        c.drawCircle(headX, headY, headR, headFill)
+        val bodyPath = Path().apply {
+            moveTo(hipX, hipY)
+            lineTo(shoulderX, shoulderY)
+            lineTo(handX, handY)
+            moveTo(hipX, hipY)
+            lineTo(kneeX, kneeY)
+            lineTo(footX, footY)
+        }
+        c.drawPath(bodyPath, riderPaint)
+    }
+
     fun drawPosition(c: Canvas, rect: RectF, position: RiderPosition?, ride: SegmentSummary?, theme: Theme, textPx: Float) {
         if (rect.width() <= 8f || rect.height() <= 8f) return
         val standing = position?.isStanding == true
-        val bigColor = when {
+        val postureColor = when {
             position == null -> theme.quiet
             standing -> theme.standing
             else -> theme.seated
         }
-        val word = when (position) {
+        val postureWord = when (position) {
             null -> "—"
             RiderPosition.SEATED, RiderPosition.TRANSITION_TO_SEATED -> "SENTADO"
             RiderPosition.STANDING, RiderPosition.TRANSITION_TO_STANDING -> "DE PIE"
         }
 
-        val totalSec = ((ride?.seatedS ?: 0) + (ride?.standingS ?: 0)).coerceAtLeast(0)
+        val seatedSec = max(0, ride?.seatedS ?: 0)
+        val standingSec = max(0, ride?.standingS ?: 0)
+        val totalSec = seatedSec + standingSec
         val hasSessionData = ride != null && totalSec > 0
-        val lines = mutableListOf<String>()
-        if (hasSessionData) {
-            lines += "De pie ${duration(ride!!.standingS)} · ${ride.standCount} veces"
-            ride.standingPct?.let { lines += String.format(Locale.US, "%.0f %% del tiempo", it) }
-        }
 
-        val maxW = max(24f, rect.width() * 0.88f)
-        val hasStats = lines.isNotEmpty()
-        val hasBars = hasSessionData || position != null
+        val seatedPct = if (hasSessionData) {
+            val rawStand = ride?.standingPct ?: ((standingSec.toDouble() * 100.0) / totalSec)
+            (100.0 - rawStand).coerceIn(0.0, 100.0)
+        } else 0.0
+        val standingPct = if (hasSessionData) {
+            (100.0 - seatedPct).coerceIn(0.0, 100.0)
+        } else 0.0
 
-        val bigCapByH = when {
-            hasStats && hasBars -> rect.height() * 0.27f
-            hasStats || hasBars -> rect.height() * 0.34f
-            else -> rect.height() * 0.50f
-        }
-        val desiredBig = min(bigCapByH, max(13f, min(textPx * 0.86f, rect.width() * 0.15f)))
-        val bigSize = fitTextSize(
-            desiredPx = desiredBig,
-            minPx = 12f,
-            text = word,
-            maxWidth = maxW,
+        val padX = max(6f, rect.width() * 0.04f)
+        val contentW = max(24f, rect.width() - padX * 2f)
+        val h = rect.height()
+
+        // Cabecera superior: silueta de ciclista de carretera + postura actual
+        val headerH = max(24f, min(h * 0.30f, textPx * 1.45f))
+        val iconW = min(contentW * 0.28f, headerH * 1.35f)
+        val wordMaxW = max(24f, contentW - iconW - 6f)
+        val postureSize = fitTextSize(
+            desiredPx = min(headerH * 0.78f, max(15f, textPx * 0.92f)),
+            minPx = 13f,
+            text = postureWord,
+            maxWidth = wordMaxW,
             bold = true,
             condensed = false,
         )
 
-        val smallSize = if (hasStats) {
-            val smallCapByH = rect.height() * 0.125f
-            val desiredSmall = min(smallCapByH, max(10f, min(textPx * 0.54f, rect.width() * 0.085f)))
-            lines.minOf { line ->
-                fitTextSize(
-                    desiredPx = desiredSmall,
-                    minPx = 10f,
-                    text = line,
-                    maxWidth = maxW,
-                    bold = false,
-                    condensed = false,
-                )
-            }
-        } else 0f
+        // Barra única de reparto acumulado (Sentado vs. De pie)
+        val barH = if (hasSessionData) max(10f, min(18f, h * 0.105f)) else 0f
+        val barGapTop = max(4f, h * 0.025f)
+        val barGapBot = if (hasSessionData) max(6f, h * 0.035f) else 0f
 
-        val barH = if (hasBars) max(6f, min(11f, rect.height() * 0.065f)) else 0f
-        val streakH = if (position != null) max(4f, min(7f, barH * 0.65f)) else 0f
-        val barGap = if (hasBars) max(6f, rect.height() * 0.03f) else 0f
-        val streakGap = if (streakH > 0f && hasSessionData) max(4f, rect.height() * 0.02f) else 0f
-        val lineStep = if (hasStats) smallSize * 1.18f else 0f
-        val statsGap = if (hasStats && hasBars) max(6f, rect.height() * 0.03f) else 0f
+        // Bloque inferior de métricas con unidades explícitas y mayor legibilidad
+        val metricsAreaH = max(0f, h - (headerH + barGapTop + barH + barGapBot + max(4f, h * 0.02f)))
+        val colW = (contentW - max(8f, contentW * 0.04f)) * 0.5f
 
-        val totalBlockH = bigSize +
-            (if (hasBars) barGap + (if (hasSessionData) barH else 0f) + streakGap + streakH else 0f) +
-            statsGap +
-            (lines.size * lineStep)
+        val seatedTimeStr = if (hasSessionData) readableDuration(seatedSec) else "—"
+        val standingTimeStr = if (hasSessionData) readableDuration(standingSec) else "—"
+        val seatedSubStr = if (hasSessionData) {
+            String.format(Locale.US, "%.0f%% tiempo", seatedPct)
+        } else {
+            "Sin datos"
+        }
+        val standingSubStr = if (hasSessionData) {
+            String.format(Locale.US, "%.0f%% · %d×", standingPct, ride?.standCount ?: 0)
+        } else {
+            "0×"
+        }
+
+        val colTitleSize = fitTextSize(
+            desiredPx = min(metricsAreaH * 0.24f, max(12f, textPx * 0.62f)),
+            minPx = 11f,
+            text = "SENTADO",
+            maxWidth = colW * 0.96f,
+            bold = true,
+            condensed = false,
+        )
+        val timeValueSize = fitTextSize(
+            desiredPx = min(metricsAreaH * 0.42f, max(15f, textPx * 0.95f)),
+            minPx = 13f,
+            text = "52m 10s",
+            maxWidth = colW * 0.96f,
+            bold = true,
+            condensed = false,
+        )
+        val subMetricSize = fitTextSize(
+            desiredPx = min(metricsAreaH * 0.26f, max(12f, textPx * 0.66f)),
+            minPx = 11f,
+            text = "91% · 12×",
+            maxWidth = colW * 0.96f,
+            bold = true,
+            condensed = false,
+        )
 
         c.save()
         c.clipRect(rect)
 
-        var y = rect.centerY() - totalBlockH * 0.5f + bigSize * 0.84f
-        c.drawText(word, rect.centerX(), y, makeTextPaint(bigColor, bigSize, bold = true, condensed = false, align = Paint.Align.CENTER))
+        var cursorY = rect.top + max(3f, h * 0.02f)
 
-        val barLeft = rect.centerX() - maxW * 0.5f
-        val barRight = rect.centerX() + maxW * 0.5f
-        var cursorY = y + bigSize * 0.22f + barGap
+        // 1. Silueta de ciclista + palabra de postura actual
+        val headerRect = RectF(rect.left + padX, cursorY, rect.right - padX, cursorY + headerH)
+        val groupW = iconW + 6f + wordMaxW
+        val groupLeft = headerRect.centerX() - groupW * 0.5f
+        val iconRect = RectF(groupLeft, headerRect.top, groupLeft + iconW, headerRect.bottom)
+        drawRoadCyclistIcon(c, iconRect, standing = standing, color = postureColor, gridColor = theme.grid)
 
+        val wordCenterX = iconRect.right + 6f + wordMaxW * 0.5f
+        val wordY = headerRect.centerY() + postureSize * 0.35f
+        c.drawText(
+            postureWord,
+            wordCenterX,
+            wordY,
+            makeTextPaint(postureColor, postureSize, bold = true, condensed = false, align = Paint.Align.CENTER),
+        )
+
+        cursorY = headerRect.bottom + barGapTop
+
+        // 2. Barra única de proporción acumulada (Sentado en theme.seated / De pie en theme.standing)
         if (hasSessionData && barH > 0f) {
-            val seatedSec = ride!!.seatedS.coerceAtLeast(0)
-            val standingSec = ride.standingS.coerceAtLeast(0)
-            val sumSec = max(1, seatedSec + standingSec)
-            val seatedRatio = (seatedSec.toFloat() / sumSec).coerceIn(0f, 1f)
-            val standingRatio = (standingSec.toFloat() / sumSec).coerceIn(0f, 1f)
-
-            val propRect = RectF(barLeft, cursorY, barRight, cursorY + barH)
+            val barRect = RectF(rect.left + padX, cursorY, rect.right - padX, cursorY + barH)
             val cornerR = barH * 0.45f
-            c.drawRoundRect(propRect, cornerR, cornerR, makeFillPaint(theme.surface))
+            c.drawRoundRect(barRect, cornerR, cornerR, makeFillPaint(theme.surface))
 
-            val seatedW = propRect.width() * seatedRatio
-            val standingW = propRect.width() * standingRatio
+            val seatedRatio = (seatedPct / 100.0).toFloat().coerceIn(0f, 1f)
+            val standingRatio = (standingPct / 100.0).toFloat().coerceIn(0f, 1f)
+            val seatedW = barRect.width() * seatedRatio
+            val standingW = barRect.width() * standingRatio
+
+            c.save()
+            c.clipRoundRect(barRect, cornerR, cornerR)
             if (seatedW > 0.5f) {
                 c.drawRect(
-                    RectF(propRect.left, propRect.top, propRect.left + seatedW, propRect.bottom),
-                    makeFillPaint(theme.seated, alpha = 225),
+                    RectF(barRect.left, barRect.top, barRect.left + seatedW, barRect.bottom),
+                    makeFillPaint(theme.seated, alpha = 230),
                 )
             }
             if (standingW > 0.5f) {
                 c.drawRect(
-                    RectF(propRect.right - standingW, propRect.top, propRect.right, propRect.bottom),
-                    makeFillPaint(theme.standing, alpha = 225),
+                    RectF(barRect.right - standingW, barRect.top, barRect.right, barRect.bottom),
+                    makeFillPaint(theme.standing, alpha = 230),
                 )
             }
-            c.drawRoundRect(propRect, cornerR, cornerR, makeStrokePaint(theme.grid, 1.3f))
-            cursorY = propRect.bottom + streakGap
+            c.restore()
+
+            c.drawRoundRect(barRect, cornerR, cornerR, makeStrokePaint(theme.grid, 1.3f))
+            cursorY = barRect.bottom + barGapBot
         }
 
-        if (position != null && streakH > 0f) {
-            val streakSec = if (standing) (ride?.standingS ?: 0) else (ride?.seatedS ?: 0)
-            val streakProgress = ((streakSec % 120) / 120f).coerceIn(0.08f, 1f)
-            val streakRect = RectF(barLeft, cursorY, barRight, cursorY + streakH)
-            val sRadius = streakH * 0.5f
-            c.drawRoundRect(streakRect, sRadius, sRadius, makeFillPaint(theme.surface))
-            val fillRight = streakRect.left + streakRect.width() * streakProgress
-            c.drawRoundRect(
-                RectF(streakRect.left, streakRect.top, max(streakRect.left + streakH, fillRight), streakRect.bottom),
-                sRadius,
-                sRadius,
-                makeFillPaint(bigColor, alpha = 210),
+        // 3. Columnas Sentado / De pie con tiempo legible (h/m/s), porcentaje y cambios
+        val leftCenterX = rect.left + padX + colW * 0.5f
+        val rightCenterX = rect.right - padX - colW * 0.5f
+        val colGap = max(8f, contentW * 0.04f)
+        val sepX = leftCenterX + colW * 0.5f + colGap * 0.5f
+
+        val rowTitleY = cursorY + colTitleSize * 0.90f
+        val rowTimeY = rowTitleY + max(3f, colTitleSize * 0.28f) + timeValueSize * 0.92f
+        val rowSubY = rowTimeY + max(2f, timeValueSize * 0.22f) + subMetricSize * 0.92f
+
+        c.drawText(
+            "SENTADO",
+            leftCenterX,
+            rowTitleY,
+            makeTextPaint(theme.seated, colTitleSize, bold = true, condensed = false, align = Paint.Align.CENTER),
+        )
+        c.drawText(
+            "DE PIE",
+            rightCenterX,
+            rowTitleY,
+            makeTextPaint(theme.standing, colTitleSize, bold = true, condensed = false, align = Paint.Align.CENTER),
+        )
+
+        if (rowTimeY - timeValueSize * 0.8f < rect.bottom - 2f) {
+            c.drawLine(
+                sepX,
+                rowTitleY - colTitleSize * 0.75f,
+                sepX,
+                min(rect.bottom - 4f, rowSubY + subMetricSize * 0.2f),
+                makeStrokePaint(theme.grid, 1.1f).apply { alpha = 150 },
             )
-            cursorY = streakRect.bottom
+
+            c.drawText(
+                seatedTimeStr,
+                leftCenterX,
+                rowTimeY,
+                makeTextPaint(theme.text, timeValueSize, bold = true, condensed = false, align = Paint.Align.CENTER),
+            )
+            c.drawText(
+                standingTimeStr,
+                rightCenterX,
+                rowTimeY,
+                makeTextPaint(theme.text, timeValueSize, bold = true, condensed = false, align = Paint.Align.CENTER),
+            )
         }
 
-        if (hasStats) {
-            var textY = cursorY + statsGap + smallSize * 0.85f
-            for (l in lines) {
-                c.drawText(l, rect.centerX(), textY, makeTextPaint(theme.text, smallSize, bold = false, condensed = false, align = Paint.Align.CENTER))
-                textY += lineStep
-            }
+        if (rowSubY < rect.bottom - 1f) {
+            c.drawText(
+                seatedSubStr,
+                leftCenterX,
+                rowSubY,
+                makeTextPaint(theme.quiet, subMetricSize, bold = true, condensed = false, align = Paint.Align.CENTER),
+            )
+            c.drawText(
+                standingSubStr,
+                rightCenterX,
+                rowSubY,
+                makeTextPaint(theme.quiet, subMetricSize, bold = true, condensed = false, align = Paint.Align.CENTER),
+            )
         }
 
         c.restore()
